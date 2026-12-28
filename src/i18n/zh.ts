@@ -1,6 +1,10 @@
 import type { en } from "./en";
 
 export const zh: Partial<Record<keyof typeof en, string>> = {
+  "analytics.stale": "数据已过期",
+  "analytics.unsupported": "仅 GitHub",
+  "analytics.lifetime": "全部时间",
+  "analytics.auth": "请重新登录",
   "lb.board": "标签看板",
   "lb.backlog": "待办",
   "lb.ready": "就绪",

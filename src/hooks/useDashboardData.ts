@@ -138,7 +138,7 @@ export function useDashboardData(options: UseDashboardDataOptions): DashboardDat
 
     if (!cachedRepos && !cachedIssues && !cachedPrs) {
       const persisted = readStatsCache();
-      if (persisted) {
+      if (persisted && persisted.accountKey === loadedAccountRef.current) {
         setRepos(persisted.repos as GhRepo[]);
         setOwners(persisted.owners);
         setIssues(persisted.issues as GhIssue[]);
@@ -261,7 +261,7 @@ export function useDashboardData(options: UseDashboardDataOptions): DashboardDat
 
   useEffect(() => {
     if (repos.length === 0 && issues.length === 0 && pullRequests.length === 0) return;
-    writeStatsCache({ repos, owners, issues, pullRequests, fetchedAt });
+    writeStatsCache({ accountKey: loadedAccountRef.current, repos, owners, issues, pullRequests, fetchedAt });
   }, [repos, owners, issues, pullRequests, fetchedAt]);
 
   return {

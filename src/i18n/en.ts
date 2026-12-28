@@ -1,4 +1,8 @@
 export const en = {
+  "analytics.stale": "Cached · outdated",
+  "analytics.unsupported": "GitHub only",
+  "analytics.lifetime": "All time",
+  "analytics.auth": "Sign in again",
   "lb.board": "Label board",
   "lb.backlog": "Backlog",
   "lb.ready": "Ready",
