@@ -389,7 +389,17 @@ export interface RepoTrafficDetails {
   } | null;
 }
 
+export interface TrafficPoint {
+  timestamp: string;
+  count: number;
+}
+
 export interface RepoInsight {
+  viewDays?: TrafficPoint[];
+  cloneDays?: TrafficPoint[];
+  clonesCount?: number | null;
+  clonesUniques?: number | null;
+  clonesError?: "denied" | "failed" | null;
   viewsError?: "denied" | "failed" | null;
   releasesError?: "denied" | "failed" | null;
   repo: string;

@@ -1,6 +1,7 @@
 import type { en } from "./en";
 
 export const it: Record<keyof typeof en, string> = {
+  "traffic.coverage": "Con dati / selezionati. Trattino = dati assenti. Utenti unici per repository in 14 giorni. Link a un massimo di 10 fonti e 10 percorsi.",
   "downloads.scope": "Solo file delle release GitHub, incluse le prerelease pubblicate. Esclusi bozze, archivi sorgente, pacchetti e download esterni.",
   "downloads.window": "Download totali delle release pubblicate negli ultimi {days} giorni",
   "downloads.empty": "Nessuna release pubblicata",

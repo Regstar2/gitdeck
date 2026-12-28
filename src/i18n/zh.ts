@@ -1,6 +1,7 @@
 import type { en } from "./en";
 
 export const zh: Partial<Record<keyof typeof en, string>> = {
+  "traffic.coverage": "有数据的仓库数 / 已选仓库数。横线表示缺少数据。每个仓库单独统计 14 天内的独立用户。链接最多显示 10 个来源和 10 个路径。",
   "downloads.scope": "仅统计 GitHub 发布附件，包含已发布的预发布版本，不含草稿、源码压缩包、软件包和外部下载。",
   "downloads.window": "最近 {days} 天发布的版本的累计下载量",
   "downloads.empty": "暂无已发布版本",

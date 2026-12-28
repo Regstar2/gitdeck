@@ -51,3 +51,19 @@ it("withholds download totals after rate limiting", async () => {
   vi.mocked(restApiPaginate).mockResolvedValueOnce({ ok: false, status: 429, error: "limited" });
   expect(await insight()).toMatchObject({ viewsCount: 10, totalDownloads: null, recentDownloads: null });
 });
+
+it("caches daily traffic and refreshes clones independently from failed views", async () => {
+  const api = vi.mocked(ghApiJson);
+  const views = [{ timestamp: "2026-12-28T00:00:00Z", count: 30 }];
+  api.mockResolvedValueOnce({ ok: true, data: { count: 30, views } })
+    .mockRejectedValueOnce(new Error("network"));
+  vi.mocked(restApiPaginate).mockResolvedValue({ ok: true, data: [] });
+  expect(await insight()).toMatchObject({ viewDays: views, clonesError: "failed" });
+  const calls = api.mock.calls.length;
+  await getRepoInsightsCached(false);
+  expect(api).toHaveBeenCalledTimes(calls);
+  api.mockResolvedValueOnce({ ok: false, status: 403, error: "private" })
+    .mockResolvedValueOnce({ ok: true, data: { count: 0, uniques: 0, clones: [] } });
+  expect(await insight()).toMatchObject({ viewsError: "denied", clonesCount: 0, cloneDays: [] });
+  expect(api).toHaveBeenLastCalledWith("/repos/a/b/traffic/clones");
+});
