@@ -306,3 +306,23 @@ List and calendar share filters and loaded open milestones. Both use UTC calenda
 Date-only values retain their date. Timestamps with offsets are converted to UTC.
 A milestone becomes overdue at midnight UTC after its due day. The grid shows one
 month, while the deadline lists below include all matching months and undated work.
+
+### Closed-issue statistics (GitHub)
+
+In Overview, select a 7-, 30-, or 90-day period (including today), or a custom
+inclusive UTC calendar date range, then load closed issues. The total and trend
+cover all loaded repositories matching the shared filters; the breakdown follows
+the overview pagination. Counts are distinct currently closed GitHub issues whose
+authoritative `closed_at` is in the range, including reclosed issues only at their
+latest closure date. Pull requests, currently reopened issues and historical
+closure events are excluded.
+
+The server enumerates repository issues updated since the start boundary using
+REST pagination, then filters by `closed_at`; it does not rely on the Search API's
+1,000-result cap. Only completely queried repositories contribute to totals;
+incomplete coverage is explicitly marked and the trend is hidden. Successful
+results are cached for five minutes by account, repository and period. Refresh
+bypasses that cache. Counts reflect the accessible repository list and data read
+at query time, not an atomic historical snapshot; concurrent issue changes,
+deleted issues, inaccessible repositories or missing historical events cannot
+be reconstructed. Non-GitHub providers do not support this metric.

@@ -1,3 +1,4 @@
+import { closedIssues } from "../closedIssues";
 import { milestones } from "../milestones";
 import { getCIHealthCached } from "../ciHealth";
 import { getIssuesCached, getPullRequestsCached, getReposCached } from "../dashboardData";
@@ -18,6 +19,7 @@ function cachedPayload(load: (fresh: boolean) => Promise<{ ok: boolean; needsAut
 
 export function registerDashboardRoutes(router: AppRouter): void {
   router.get("/api/milestones", milestones);
+  router.post("/api/closed-issues", closedIssues);
   router.get("/api/repos", cachedPayload(getReposCached));
   router.get("/api/issues", cachedPayload(getIssuesCached));
   router.get("/api/prs", cachedPayload(getPullRequestsCached));

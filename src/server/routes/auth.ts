@@ -1,3 +1,4 @@
+import { invalidateClosedIssues } from "../closedIssues";
 import { invalidateMilestones } from "../milestones";
 import { getAuthMode } from "../authProvider";
 import { invalidateCIHealthCache } from "../ciHealth";
@@ -42,7 +43,7 @@ async function poll(ctx: RouteContext): Promise<void> {
   if (!requireDeviceMode(ctx, "Device flow")) return;
   try {
     const result = await pollDeviceFlow();
-    if (result.status === "ok") invalidateDataCache();
+    if (result.status === "ok") { invalidateDataCache(); invalidateClosedIssues(); }
     sendJson(ctx.res, 200, { ok: true, ...result });
   } catch (error) {
     sendError(ctx, error);
@@ -61,6 +62,7 @@ async function signOut(ctx: RouteContext): Promise<void> {
   invalidateNotificationsCache();
   invalidateCIHealthCache();
   invalidateMilestones();
+  invalidateClosedIssues();
   invalidateReceivedStarsCache();
   sendJson(ctx.res, 200, { ok: true });
 }
@@ -92,6 +94,7 @@ async function gitLabCallback(ctx: RouteContext): Promise<void> {
   try {
     await finishGitLabOAuth(searchParams.get("code") || "", searchParams.get("state") || "");
     invalidateDataCache();
+    invalidateClosedIssues();
     invalidateNotificationsCache();
     sendRedirect(ctx.res, "/?gitlabOAuth=success");
   } catch (error) {
