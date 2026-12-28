@@ -1,6 +1,13 @@
 import type { en } from "./en";
 
 export const it: Record<keyof typeof en, string> = {
+  "activity.title": "Attività di sviluppo",
+  "activity.commits": "Commit sul ramo predefinito",
+  "activity.issues": "Issue create",
+  "activity.prs": "PR aperte",
+  "activity.merged": "Unite",
+  "activity.closed": "Chiuse senza unione",
+  "activity.info": "Commit per data di commit. Issue e PR per creazione, esiti per unione o chiusura.",
   "reaction.title": "Reazioni",
   "reaction.comments": "Commenti alla discussione",
   "reaction.reviews": "Commenti di revisione",

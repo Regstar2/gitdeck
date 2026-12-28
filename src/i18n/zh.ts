@@ -1,6 +1,13 @@
 import type { en } from "./en";
 
 export const zh: Partial<Record<keyof typeof en, string>> = {
+  "activity.title": "开发活动",
+  "activity.commits": "默认分支提交",
+  "activity.issues": "新建议题",
+  "activity.prs": "新建 PR",
+  "activity.merged": "已合并",
+  "activity.closed": "关闭未合并",
+  "activity.info": "提交按提交者日期，议题和 PR 按创建日期，PR 结果按合并或关闭日期统计。",
   "reaction.title": "反应",
   "reaction.comments": "讨论评论",
   "reaction.reviews": "代码审查评论",

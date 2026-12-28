@@ -1,6 +1,13 @@
 import type { en } from "./en";
 
 export const ru: Record<keyof typeof en, string> = {
+  "activity.title": "Активность разработки",
+  "activity.commits": "Коммиты в основной ветке",
+  "activity.issues": "Создано задач",
+  "activity.prs": "Открыто PR",
+  "activity.merged": "Слито PR",
+  "activity.closed": "Закрыто без слияния",
+  "activity.info": "Коммиты по дате коммитера. Задачи и PR по дате создания, результаты PR по дате слияния или закрытия.",
   "reaction.title": "Реакции",
   "reaction.comments": "Комментарии к задачам и PR",
   "reaction.reviews": "Комментарии к коду",
