@@ -247,7 +247,7 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
       })
       .catch((err) => {
         if (!cancelled) {
-          setError((err as Error).message);
+          setError(section === "releases" ? "" : (err as Error).message);
           setFailedTabs((current) => new Set(current).add(section));
         }
       })
@@ -297,6 +297,7 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
     let cancelled = false;
     setLoading(true);
     setError("");
+    setTrafficDetails(null);
     void fetchRepoTraffic(repo.nameWithOwner)
       .then((result) => {
         if (!cancelled) {
@@ -304,7 +305,9 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
           setLoadedTabs((current) => new Set(current).add("traffic"));
         }
       })
-      .catch((err) => { if (!cancelled) setError((err as Error).message); })
+      .catch(() => {
+        if (!cancelled) setFailedTabs((current) => new Set(current).add("traffic"));
+      })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [activeTab, repo.nameWithOwner, refreshKey]);
@@ -484,7 +487,8 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
   const contributors = details?.contributors || [];
   const topics = details?.meta?.topics || [];
   const languages = Object.entries(details?.languages || {}).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  const views = trafficDetails?.views ?? details?.views ?? null;
+  const trafficLoading = loading || (!trafficDetails && !failedTabs.has("traffic"));
+  const views = trafficDetails?.views ?? null;
   const clones = trafficDetails?.clones ?? null;
   const releases = details?.releases ?? [];
   const workflows = details?.workflows ?? [];
@@ -518,6 +522,9 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
   const milestones = details?.milestones ?? [];
   const community = details?.community ?? null;
   const detailErrors = details?.errors ?? {};
+  const releasesFailed = failedTabs.has("releases") || Boolean(detailErrors.releases);
+  const releasesReady = !releasesLoading && !releasesFailed;
+  const releaseError = detailErrors.releases === "denied" ? t("metrics.denied") : t("metrics.failed");
   const releasesPageSize = 10;
   const referrers = trafficDetails?.referrers ?? [];
   const popularPaths = trafficDetails?.paths ?? [];
@@ -561,10 +568,10 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
     { key: "pull-requests" as const, label: t("list.pr"), count: detailCounts?.pullRequests ?? repoPullRequests.length, ready: detailCounts?.pullRequests != null || pullRequestsLoaded, preloaded: true },
     { key: "issues" as const, label: t("tabs.issues"), count: detailCounts?.issues ?? repoIssues.length, ready: detailCounts?.issues != null || issuesLoaded, preloaded: true },
     { key: "milestones" as const, label: t("repoDetails.milestones"), count: detailCounts?.milestones ?? milestones.length, ready: detailCounts?.milestones != null || loadedTabs.has("milestones"), preloaded: true },
-    { key: "releases" as const, label: t("repoDetails.releases"), count: detailCounts?.releases ?? releases.length, ready: detailCounts?.releases != null || loadedTabs.has("releases"), preloaded: true },
+    { key: "releases" as const, label: t("repoDetails.releases"), count: detailCounts?.releases ?? releases.length, ready: detailCounts?.releases != null || (loadedTabs.has("releases") && releasesReady), preloaded: true },
     { key: "branches" as const, label: t("repoDetails.branches"), count: branchesTotal || detailCounts?.branches || 0, ready: loadedTabs.has("branches") || detailCounts?.branches != null, preloaded: true },
     { key: "forks" as const, label: t("repoDetails.forks"), count: forksTotal || repo.forkCount, ready: true, preloaded: true },
-    { key: "traffic" as const, label: t("repoDetails.traffic"), count: referrers.length + popularPaths.length, ready: loadedTabs.has("traffic"), preloaded: false },
+    { key: "traffic" as const, label: t("repoDetails.traffic"), count: referrers.length + popularPaths.length, ready: Boolean(trafficDetails && !trafficDetails.breakdownUnavailable), preloaded: false },
     { key: "mentions" as const, label: t("repoDetails.mentions"), count: mentionItems.length + aliases.length, ready: loadedTabs.has("mentions"), preloaded: false },
     { key: "discussions" as const, label: t("repoDetails.discussions"), count: discussionsTotal || detailCounts?.discussions || 0, ready: loadedTabs.has("discussions") || detailCounts?.discussions != null, preloaded: true },
     { key: "dependents" as const, label: t("repoDetails.dependentsTab"), count: dependents.length, ready: loadedTabs.has("dependents"), preloaded: false },
@@ -991,22 +998,22 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
             <div className="repo-detail-traffic-grid">
               <div className="repo-detail-traffic-card">
                 <span className="repo-detail-traffic-label">{t("repoDetails.views14")}</span>
-                <strong>{views ? formatNumber(views.count) : "n/a"}</strong>
-                <em>{views ? t("repoDetails.uniqueVisitors", { count: formatNumber(views.uniques) }) : t("repoDetails.trafficPermissions")}</em>
+                <strong>{trafficLoading ? t("common.loading") : views?.count != null ? formatNumber(views.count) : t("common.unavailable")}</strong>
+                <em>{trafficLoading ? null : views?.uniques != null ? t("repoDetails.uniqueVisitors", { count: formatNumber(views.uniques) }) : t(trafficDetails?.viewsError === "denied" ? "metrics.denied" : "metrics.failed")}</em>
               </div>
               <div className="repo-detail-traffic-card">
                 <span className="repo-detail-traffic-label">{t("repoDetails.clones14")}</span>
-                <strong>{clones ? formatNumber(clones.count) : "n/a"}</strong>
-                <em>{clones ? t("repoDetails.uniqueCloners", { count: formatNumber(clones.uniques) }) : t("repoDetails.clonePermissions")}</em>
+                <strong>{trafficLoading ? t("common.loading") : clones?.count != null ? formatNumber(clones.count) : t("common.unavailable")}</strong>
+                <em>{trafficLoading ? null : clones?.uniques != null ? t("repoDetails.uniqueCloners", { count: formatNumber(clones.uniques) }) : t(trafficDetails?.clonesError === "denied" ? "metrics.denied" : "metrics.failed")}</em>
               </div>
             </div>
             <div className="repo-chart-grid">
-              <MiniChart title={t("repoDetails.views")} values={viewHistory} />
-              <MiniChart title={t("repoDetails.clones")} values={cloneHistory} tone="green" />
+              {!trafficLoading && views ? <MiniChart title={t("repoDetails.views")} values={viewHistory} /> : null}
+              {!trafficLoading && clones ? <MiniChart title={t("repoDetails.clones")} values={cloneHistory} tone="green" /> : null}
             </div>
-            {trafficForbidden ? (
+            {trafficDetails?.breakdownUnavailable ? (
               <div className="modal-info-banner">
-                Traffic breakdown is not available for this repository with the current GitHub permissions.
+                {t(trafficForbidden ? "metrics.denied" : "metrics.failed")}
               </div>
             ) : null}
             {referrers.length ? (
@@ -1042,11 +1049,11 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
           {activeTab === "releases" ? <section>
             <div className="modal-section-title section-title-with-count">
               <span>{t("repoDetails.releases")}</span>
-              <strong>{releasesLoading ? t("common.loading") : formatNumber(releases.length)}</strong>
+              <strong>{releasesLoading ? t("common.loading") : releasesFailed ? t("common.unavailable") : formatNumber(releases.length)}</strong>
             </div>
-            <SourceErrorBanner label={t("repoDetails.releases")} error={detailErrors.releases} />
+            <SourceErrorBanner label={t("repoDetails.releases")} error={releasesFailed && !releasesLoading ? releaseError : null} />
             {releasesLoading ? <div className="modal-empty sub">{t("repoDetails.loadingReleases")}</div> : null}
-            {!releasesLoading ? <div className="repo-detail-traffic-grid">
+            {releasesReady ? <div className="repo-detail-traffic-grid">
               <div className="repo-detail-traffic-card">
                 <span className="repo-detail-traffic-label">{t("repoDetails.releaseDownloads")}</span>
                 <strong>{formatNumber(totalReleaseDownloads)}</strong>
@@ -1058,7 +1065,7 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
                 <em>{(stableReleases[0] ?? releases[0]) ? formatReleaseDate((stableReleases[0] ?? releases[0]).published_at, t("repoDetails.unpublished")) : t("repoDetails.noReleasePublished")}</em>
               </div>
             </div> : null}
-            {!releasesLoading && releases.length ? (
+            {releasesReady && releases.length ? (
               <div className="repo-detail-release-filters" role="group" aria-label={t("repoDetails.filterReleases")}>
                 {releaseFilters.filter((item) => item.key === "all" || item.count > 0).map((item) => (
                   <button
@@ -1076,7 +1083,7 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
                 ))}
               </div>
             ) : null}
-            {!releasesLoading && filteredReleases.length ? (
+            {releasesReady && filteredReleases.length ? (
               <div className="repo-detail-releases">
                 {pagedReleases.map((release) => (
                   <div className="repo-detail-release" key={release.id}>
@@ -1120,9 +1127,9 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
                 ))}
               </div>
             ) : null}
-            {!releasesLoading && !releases.length ? <div className="modal-empty sub">{t("repoDetails.noReleasesAvailable")}</div> : null}
-            {!releasesLoading && releases.length && !filteredReleases.length ? <div className="modal-empty sub">{t("repoDetails.noReleasesCategory")}</div> : null}
-            {!releasesLoading && filteredReleases.length ? (
+            {releasesReady && !releases.length ? <div className="modal-empty sub">{t("repoDetails.noReleasesAvailable")}</div> : null}
+            {releasesReady && releases.length && !filteredReleases.length ? <div className="modal-empty sub">{t("repoDetails.noReleasesCategory")}</div> : null}
+            {releasesReady && filteredReleases.length ? (
               <Pagination
                 totalItems={filteredReleases.length}
                 page={safeReleasesPage}

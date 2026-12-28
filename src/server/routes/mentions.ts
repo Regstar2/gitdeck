@@ -1,3 +1,4 @@
+import { metricRequest } from "../metricRequest";
 import { buildMentionQuery, isValidRepoName } from "../../utils/aliasQuery";
 import { EMPTY_DEPENDENTS_PAGE, parseDependentsHtml } from "../../utils/dependents";
 import { nameWithOwnerFromApiUrl } from "../../utils/repository";
@@ -79,10 +80,10 @@ async function referrers(ctx: RouteContext): Promise<void> {
   const repo = requireRepo(ctx);
   if (!repo) return;
   const [refs, paths, views, clones] = await Promise.all([
-    ghApiJson(`/repos/${repo}/traffic/popular/referrers`),
-    ghApiJson(`/repos/${repo}/traffic/popular/paths`),
-    ghApiJson(`/repos/${repo}/traffic/views`),
-    ghApiJson(`/repos/${repo}/traffic/clones`),
+    metricRequest(ghApiJson(`/repos/${repo}/traffic/popular/referrers`)),
+    metricRequest(ghApiJson(`/repos/${repo}/traffic/popular/paths`)),
+    metricRequest(ghApiJson(`/repos/${repo}/traffic/views`)),
+    metricRequest(ghApiJson(`/repos/${repo}/traffic/clones`)),
   ]);
   // Access denied / not owner: all four typically fail with 403. Report it as a structured reason.
   const anyForbidden = [refs, paths, views, clones].some(
@@ -91,6 +92,9 @@ async function referrers(ctx: RouteContext): Promise<void> {
   sendJson(ctx.res, 200, {
     ok: true,
     forbidden: anyForbidden,
+    viewsError: views.ok ? null : views.error,
+    clonesError: clones.ok ? null : clones.error,
+    breakdownUnavailable: !refs.ok || !paths.ok,
     referrers: refs.ok ? refs.data : [],
     paths: paths.ok ? paths.data : [],
     views: views.ok ? views.data : null,

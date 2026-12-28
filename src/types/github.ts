@@ -344,7 +344,7 @@ export interface RepoDetailsData {
   languages: Record<string, number>;
   contributors: RepoContributor[];
   views: RepoTrafficViews | null;
-  releases: RepoRelease[];
+  releases: RepoRelease[] | null;
   workflows: RepoWorkflowRun[];
   security: RepoSecuritySummary;
   digest?: DailyRepoDigest | null;
@@ -365,6 +365,9 @@ export interface RepoDetailsData {
 }
 
 export interface RepoTrafficDetails {
+  viewsError?: "denied" | "failed" | null;
+  clonesError?: "denied" | "failed" | null;
+  breakdownUnavailable?: boolean;
   ok: true;
   forbidden: boolean;
   referrers: RepoTrafficReferrer[];
@@ -382,6 +385,8 @@ export interface RepoTrafficDetails {
 }
 
 export interface RepoInsight {
+  viewsError?: "denied" | "failed" | null;
+  releasesError?: "denied" | "failed" | null;
   repo: string;
   issueCount: number;
   staleIssueCount: number;
@@ -389,11 +394,11 @@ export interface RepoInsight {
   daysSinceUpdate: number;
   starsDelta: number | null;
   forksDelta: number | null;
-  releaseCount: number;
-  totalDownloads: number;
-  recentDownloads: number;
-  viewsCount: number;
-  viewsUniques: number;
+  releaseCount: number | null;
+  totalDownloads: number | null;
+  recentDownloads: number | null;
+  viewsCount: number | null;
+  viewsUniques: number | null;
   healthScore: number;
   healthLabel: "strong" | "watch" | "risky";
   securityAlertsCount: number;

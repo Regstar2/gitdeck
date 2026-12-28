@@ -12,6 +12,8 @@ export const zh: Partial<Record<keyof typeof en, string>> = {
   "language.switchTo": "切换语言",
   "common.loading": "加载中",
   "common.loadingEllipsis": "加载中...",
+  "metrics.denied": "GitHub 拒绝访问",
+  "metrics.failed": "GitHub 请求失败，请重试。",
   "common.unavailable": "不可用",
   "common.availableOnOpen": "打开时加载",
   "repoDetails.releases": "发行版",

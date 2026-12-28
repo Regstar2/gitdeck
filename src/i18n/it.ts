@@ -12,6 +12,8 @@ export const it: Record<keyof typeof en, string> = {
   "language.switchTo": "Cambia lingua",
   "common.loading": "Caricamento",
   "common.loadingEllipsis": "Caricamento...",
+  "metrics.denied": "Accesso negato da GitHub",
+  "metrics.failed": "Richiesta GitHub non riuscita. Riprova.",
   "common.unavailable": "Non disponibile",
   "common.availableOnOpen": "Disponibile all'apertura",
   "repoDetails.releases": "Release",

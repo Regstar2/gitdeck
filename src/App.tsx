@@ -196,6 +196,7 @@ export function App() {
   const [dailyDigests, setDailyDigests] = useState<DailyDigestEntry[]>([]);
   const [digestPeriod, setDigestPeriod] = useState<DigestPeriod>(() => (localStorage.getItem("gitdeck.digestPeriod") as DigestPeriod) || "day");
   const [ciHealth, setCiHealth] = useState<RepoCIHealth[]>([]);
+  const [insightsFailed, setInsightsFailed] = useState(false);
   const [insightsLoaded, setInsightsLoaded] = useState(false);
   const [ciLoaded, setCiLoaded] = useState(false);
   const [receivedStars, setReceivedStars] = useState<ReceivedStarsData | null>(null);
@@ -593,6 +594,7 @@ export function App() {
       ? `${CACHE_KEY.insights}?${new URLSearchParams(repoInsightTargets.map((repo) => ["repo", repo])).toString()}`
       : CACHE_KEY.insights;
     const cached = peek<RepoInsightsData>(cacheKey);
+    setInsightsFailed(false);
     if (!targeted) setInsightsLoaded(Boolean(cached));
     if (cached) {
       if (!targeted) setRepoInsights(cached.insights);
@@ -614,7 +616,9 @@ export function App() {
         for (const insight of data.insights) merged.set(insight.repo, insight);
         return [...merged.values()];
       });
-    }).catch(() => {});
+    }).catch(() => {
+      if (!controller.signal.aborted && !cached) setInsightsFailed(true);
+    });
     return () => controller.abort();
   }, [tab, authState, activeAccountId, repoInsightTargetKey]);
 
@@ -939,7 +943,7 @@ export function App() {
                 <div className="stat"><div className="k">{t("stats.reposWithInsights")}</div><div className="v">{countText(filteredInsights.length, insightsLoaded)}</div><div className="sub">{t("stats.alertsOpportunitiesCorrelations")}</div></div>
                 <div className="stat"><div className="k">{t("stats.atRiskRepos")}</div><div className="v">{countText(repoInsights.filter((insight) => insight.healthLabel === "risky").length, insightsLoaded)}</div><div className="sub">{t("stats.healthScoreUnder55")}</div></div>
               </section>
-              <InsightsView insights={filteredInsights} reposByName={reposByName} onRepoClick={openRepoModal} />
+              <InsightsView status={insightsLoaded ? "ready" : insightsFailed ? "failed" : "loading"} insights={filteredInsights} reposByName={reposByName} onRepoClick={openRepoModal} />
             </div>
           ) : null}
 
@@ -951,7 +955,7 @@ export function App() {
                 <div className="stat"><div className="k">{t("stats.averageHealth")}</div><div className="v">{countText(securityAverageHealth, insightsLoaded)}</div><div className="sub">{t("alerts.acrossSecurityRepos")}</div></div>
                 <div className="stat"><div className="k">{t("stats.alertCount")}</div><div className="v">{countText(securityInsightsAlertCount, insightsLoaded)}</div><div className="sub">{t("alerts.repoInsightAlerts")}</div></div>
               </section>
-              <InsightsView
+              <InsightsView status={insightsLoaded ? "ready" : insightsFailed ? "failed" : "loading"}
                 insights={securityInsights}
                 reposByName={reposByName}
                 onRepoClick={openRepoModal}
