@@ -1,5 +1,15 @@
 # Gitdeck
 
+### Label board
+
+Open Issues and toggle Label board to see all filtered results before pagination.
+No Projects access is needed. Under Column labels, enter one exact label per column
+or leave it blank to disable matching. Matching ignores case and uses the first match
+from left to right. Unmatched issues appear under Unclassified. Counts cover only
+loaded issues. Cards link to the original issue. The board never edits labels.
+Mappings and sidebar filters are stored locally per account and provider.
+Older shared filters are ignored because their owner is unknown.
+
 ### Repository topics
 
 In Repositories, expand Topics in the sidebar. Selecting several topics matches any of them.

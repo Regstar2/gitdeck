@@ -124,9 +124,9 @@ function validateShape(parsed: unknown): parsed is CachedFilters {
  * Read cached filters from localStorage.
  * Returns null if no cache exists, data is unparseable, or shape is invalid.
  */
-export function readFiltersCache(): CachedFilters | null {
+export function readFiltersCache(scope = ""): CachedFilters | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY + scope);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!validateShape(parsed)) return null;
@@ -211,6 +211,7 @@ export function writeFiltersCache(
   issueFilters: IssueFilters,
   prFilters: PullRequestFilters,
   sorts?: { issueSort: string; prSort: string; repoSort: string },
+  scope = "",
 ): void {
   try {
     const entry: CachedFilters = {
@@ -253,7 +254,7 @@ export function writeFiltersCache(
       sorts: sorts ? { ...sorts } : undefined,
       savedAt: Date.now(),
     };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(entry));
+    localStorage.setItem(STORAGE_KEY + scope, JSON.stringify(entry));
   } catch {
     // Quota exceeded or private browsing — ignore silently
   }
@@ -262,9 +263,9 @@ export function writeFiltersCache(
 /**
  * Remove cached filters (e.g. on logout or "Clear all" reset).
  */
-export function clearFiltersCache(): void {
+export function clearFiltersCache(scope = ""): void {
   try {
-    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(STORAGE_KEY + scope);
   } catch {
     // Ignore
   }

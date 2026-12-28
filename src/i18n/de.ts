@@ -1,6 +1,17 @@
 import type { en } from "./en";
 
 export const de: Partial<Record<keyof typeof en, string>> = {
+  "lb.board": "Label-Board",
+  "lb.backlog": "Backlog",
+  "lb.ready": "Bereit",
+  "lb.progress": "In Arbeit",
+  "lb.review": "In Prüfung",
+  "lb.other": "Nicht zugeordnet",
+  "lb.coverage": "Nur geladene zugängliche Issues zählen. Ergebnisse können unvollständig sein.",
+  "lb.settings": "Spaltenlabels",
+  "lb.priority": "Ein genaues Label pro Spalte, unabhängig von Großschreibung. Die erste passende Spalte zählt.",
+  "lb.reset": "Zurücksetzen",
+  "lb.failed": "Speichern fehlgeschlagen.",
   "pins.add": "Anheften",
   "pins.remove": "Lösen",
   "topics.any": "Themen (mindestens eines)",
