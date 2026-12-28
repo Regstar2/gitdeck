@@ -1,6 +1,16 @@
 import type { en } from "./en";
 
 export const fr: Partial<Record<keyof typeof en, string>> = {
+  "ms.list": "Liste",
+  "ms.calendar": "Calendrier",
+  "ms.previous": "Mois précédent",
+  "ms.next": "Mois suivant",
+  "ms.emptyMonth": "Aucune échéance correspondante ce mois-ci",
+  "ms.overdue": "En retard",
+  "ms.today": "Aujourd’hui",
+  "ms.future": "À venir",
+  "ms.undated": "Sans échéance",
+  "ms.empty": "Aucun élément",
   "app.title": "Gitdeck",
   "language.label": "Langue",
   "language.en": "English",

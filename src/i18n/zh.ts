@@ -1,6 +1,16 @@
 import type { en } from "./en";
 
 export const zh: Partial<Record<keyof typeof en, string>> = {
+  "ms.list": "列表",
+  "ms.calendar": "日历",
+  "ms.previous": "上个月",
+  "ms.next": "下个月",
+  "ms.emptyMonth": "本月没有符合条件的截止日期",
+  "ms.overdue": "已逾期",
+  "ms.today": "今天",
+  "ms.future": "即将到期",
+  "ms.undated": "无截止日期",
+  "ms.empty": "暂无事项",
   "app.title": "Gitdeck",
   "language.label": "语言",
   "language.en": "English",

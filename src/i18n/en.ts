@@ -1,4 +1,9 @@
 export const en = {
+  "ms.list": "List",
+  "ms.calendar": "Calendar",
+  "ms.previous": "Previous month",
+  "ms.next": "Next month",
+  "ms.emptyMonth": "No matching deadlines this month",
   "ms.any": "All milestones",
   "ms.unassigned": "No milestone",
   "ms.unknown": "Milestone data unavailable",

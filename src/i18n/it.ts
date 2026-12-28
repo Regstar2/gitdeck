@@ -1,6 +1,11 @@
 import type { en } from "./en";
 
 export const it: Record<keyof typeof en, string> = {
+  "ms.list": "Elenco",
+  "ms.calendar": "Calendario",
+  "ms.previous": "Mese precedente",
+  "ms.next": "Mese successivo",
+  "ms.emptyMonth": "Nessuna scadenza corrispondente questo mese",
   "ms.any": "Tutti i traguardi",
   "ms.unassigned": "Nessun traguardo",
   "ms.unknown": "Dati sui traguardi non disponibili",

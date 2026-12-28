@@ -1,0 +1,12 @@
+.ms-calendar { container-type: inline-size; overflow-wrap: anywhere; }
+.ms-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.ms-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.ms-days .stat { display: block; min-width: 0; padding: 8px; }
+.ms-days a { display: block; margin-top: 8px; text-decoration: underline; }
+.ms-days small { display: block; }
+.ms-days [aria-current] { font-weight: bold; border-bottom: 2px solid currentColor; }
+@container (max-width: 760px) {
+  .ms-days { display: block; }
+  .ms-days .stat { margin-bottom: 6px; }
+  .ms-days .stat:not(:has(a, [aria-current])) { display: none; }
+}
