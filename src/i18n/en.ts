@@ -1,4 +1,7 @@
 export const en = {
+  "ms.any": "All milestones",
+  "ms.unassigned": "No milestone",
+  "ms.unknown": "Milestone data unavailable",
   "ms.title": "Milestones",
   "ms.search": "Search milestones",
   "ms.all": "All repositories",

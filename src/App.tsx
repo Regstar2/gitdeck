@@ -48,6 +48,7 @@ import type {
 } from "./types/github";
 import { buildInboxItems, INBOX_MAILBOXES, matchesInboxMailbox, mergeNotifications, type InboxMailbox } from "./utils/inbox";
 import {
+  selectIssueMilestone,
   buildIssueFacets,
   buildPullRequestFacets,
   buildRepoFacets,
@@ -550,7 +551,11 @@ export function App() {
   const repoFacets = useMemo(() => buildRepoFacets(repos), [repos]);
   const boardFilterAvailable = useMemo(() => hasBoards(nonArchivedIssues), [nonArchivedIssues]);
   const insightsByRepo = useMemo(() => new Map(repoInsights.map((insight) => [insight.repo, insight])), [repoInsights]);
-  const filteredIssues = useMemo(() => sortIssues(filterIssues(nonArchivedIssues, issueFilters, userLogin), issueSort), [nonArchivedIssues, issueFilters, issueSort, userLogin]);
+  const milestonesEnabled = activeAccount?.providerKind === "github";
+  const filteredIssues = useMemo(() => {
+    const filters = milestonesEnabled ? issueFilters : { ...issueFilters, milestone: undefined };
+    return sortIssues(filterIssues(nonArchivedIssues, filters, userLogin), issueSort);
+  }, [nonArchivedIssues, issueFilters, issueSort, userLogin, milestonesEnabled]);
   const filteredPullRequests = useMemo(() => sortPullRequests(filterPullRequests(nonArchivedPullRequests, prFilters, userLogin), prSort), [nonArchivedPullRequests, prFilters, prSort, userLogin]);
   const filteredRepos = useMemo(() => sortRepos(filterRepos(repos, issues, repoFilters), issues, repoSort, insightsByRepo), [repos, issues, repoFilters, repoSort, insightsByRepo]);
   const filteredInsights = useMemo(
@@ -782,6 +787,8 @@ export function App() {
           issueFilters={issueFilters}
           prFilters={prFilters}
           repoFilters={repoFilters}
+          milestonesEnabled={milestonesEnabled}
+          issuesLoaded={issuesLoaded}
           issueFacets={issueFacets}
           prFacets={prFacets}
           repoFacets={repoFacets}
@@ -905,6 +912,11 @@ export function App() {
             activeAccount?.providerKind !== "github" ? <p>{t("ms.unsupported")}</p> :
               reposLoaded ? <MilestonesView key={activeAccount.id} account={activeAccount.id}
                 refresh={milestoneRefresh} scope={new Set(filteredRepos.map(repo => repo.nameWithOwner))}
+                onIssues={(repo, number) => {
+                  setIssueFilters(current => selectIssueMilestone(current, repo, number));
+                  setIssuePage(1);
+                  navigateTab("issues");
+                }}
                 onRepo={name => { const repo = reposByName.get(name); if (repo) openRepoModal(repo, "milestones"); }} />
               : <p>{t("common.loadingEllipsis")}</p>
           )}

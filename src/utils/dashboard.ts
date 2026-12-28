@@ -9,7 +9,21 @@ export interface DateFilters {
   ut: string;
 }
 
+export function milestoneKey(repo: string, number: number) {
+  return repo + "#" + number;
+}
+
+export function selectIssueMilestone(filters: IssueFilters, repo: string, number: number): IssueFilters {
+  return {
+    ...filters,
+    orgs: filters.orgs.size ? new Set([getOwner(repo)]) : filters.orgs,
+    repos: new Set([repo]),
+    milestone: milestoneKey(repo, number),
+  };
+}
+
 export interface IssueFilters {
+  milestone?: string;
   search: string;
   orgs: Set<string>;
   repos: Set<string>;
@@ -68,6 +82,8 @@ export function buildIssueFacets(issues: GhIssue[]) {
   const facets = {
     orgs: new Map<string, number>(),
     repos: new Map<string, number>(),
+    milestones: new Map<string, string>(),
+    missingMilestones: 0,
     boards: new Map<string, { count: number; label: string; number: number }>(),
     labels: new Map<string, { count: number; color?: string }>(),
     authors: new Map<string, number>(),
@@ -76,6 +92,11 @@ export function buildIssueFacets(issues: GhIssue[]) {
 
   for (const issue of issues) {
     const owner = getOwner(issue.repository.nameWithOwner);
+    if (issue.milestone === undefined) facets.missingMilestones++;
+    else if (issue.milestone) {
+      const key = milestoneKey(issue.repository.nameWithOwner, issue.milestone.number);
+      facets.milestones.set(key, key + " · " + issue.milestone.title);
+    }
     facets.orgs.set(owner, (facets.orgs.get(owner) || 0) + 1);
     facets.repos.set(issue.repository.nameWithOwner, (facets.repos.get(issue.repository.nameWithOwner) || 0) + 1);
     for (const board of issue.boards || []) {
@@ -163,6 +184,11 @@ export function filterIssues(issues: GhIssue[], filters: IssueFilters, userLogin
     const owner = getOwner(issue.repository.nameWithOwner);
     if (filters.orgs.size && !filters.orgs.has(owner)) return false;
     if (filters.repos.size && !filters.repos.has(issue.repository.nameWithOwner)) return false;
+    if (filters.milestone) {
+      const key = issue.milestone === null ? "none" :
+        issue.milestone && milestoneKey(issue.repository.nameWithOwner, issue.milestone.number);
+      if (key !== filters.milestone) return false;
+    }
     if (filterByBoard) {
       const boards = issue.boards || [];
       if (filters.boards.size && !boards.some((board) => filters.boards.has(board.id))) return false;

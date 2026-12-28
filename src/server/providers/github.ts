@@ -397,6 +397,7 @@ export class GitHubProvider implements Provider {
           labels: node.labels?.nodes ?? [],
           commentsCount: node.comments?.totalCount ?? 0,
           assignees: node.assignees?.nodes ?? [],
+          milestone: node.milestone,
           boards: withBoards ? openBoards(node.projectItems?.nodes) : undefined,
         });
       }
@@ -619,6 +620,7 @@ query($q: String!, $cursor: String) {
         repository { name nameWithOwner }
         labels(first: 20) { nodes { name color description } }
         comments { totalCount }
+        milestone { number title }
         assignees(first: 10) { nodes { login url avatarUrl } }${extraIssueFields}
       }
     }
@@ -670,6 +672,7 @@ const PR_SEARCH_QUERY = pullRequestSearchQuery(false);
 const PR_SEARCH_WITH_CHECKS_QUERY = pullRequestSearchQuery(true);
 
 interface IssueSearchNode {
+  milestone?: GhIssue["milestone"];
   __typename: string;
   number: number;
   title: string;
