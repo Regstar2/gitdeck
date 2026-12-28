@@ -8,6 +8,8 @@ export const en = {
   "downloads.partial": "Incomplete data",
   "analytics.stale": "Cached · outdated",
   "analytics.unsupported": "GitHub only",
+  "analytics.subscribers": "Watchers",
+  "analytics.net": "Net change between snapshots",
   "analytics.lifetime": "All time",
   "analytics.auth": "Sign in again",
   "lb.board": "Label board",

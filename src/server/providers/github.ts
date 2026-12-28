@@ -334,7 +334,12 @@ export class GitHubProvider implements Provider {
       try {
         data = await this.gqlCall<RepoListResponse>(account, REPO_LIST_QUERY, { owner, cursor });
       } catch {
-        return collected;
+        // Older endpoints may reject the optional connection. Keep the base metrics.
+        try {
+          data = await this.gqlCall<RepoListResponse>(account, REPO_LIST_QUERY.replace("watchers { totalCount }", ""), { owner, cursor });
+        } catch {
+          return collected;
+        }
       }
       const owned = data.repositoryOwner?.repositories;
       if (!owned) return collected;
@@ -347,6 +352,7 @@ export class GitHubProvider implements Provider {
           description: node.description,
           stargazerCount: node.stargazerCount,
           forkCount: node.forkCount,
+          subscriberCount: node.watchers?.totalCount,
           openIssueCount: node.issues?.totalCount,
           openPrCount: node.pullRequests?.totalCount,
           topics: readTopics(node.repositoryTopics),
@@ -596,6 +602,7 @@ query($owner: String!, $cursor: String) {
         id nameWithOwner name
         owner { login avatarUrl }
         description stargazerCount forkCount
+        watchers { totalCount }
         issues(states: OPEN) { totalCount }
         pullRequests(states: OPEN) { totalCount }
         repositoryTopics(first: 20) { totalCount nodes { topic { name } } }
@@ -738,6 +745,7 @@ interface RepoNode {
   description: string | null;
   stargazerCount: number;
   forkCount: number;
+  watchers?: { totalCount: number } | null;
   issues?: { totalCount: number };
   pullRequests?: { totalCount: number };
   repositoryTopics?: TopicConnection | null;

@@ -10,6 +10,8 @@ export const de: Partial<Record<keyof typeof en, string>> = {
   "downloads.partial": "Unvollständige Daten",
   "analytics.stale": "Veraltet",
   "analytics.unsupported": "Nur GitHub",
+  "analytics.subscribers": "Beobachter",
+  "analytics.net": "Nettoänderung zwischen Aufnahmen",
   "analytics.lifetime": "Gesamtzeit",
   "analytics.auth": "Erneut anmelden",
   "lb.board": "Label-Board",

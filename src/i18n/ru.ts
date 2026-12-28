@@ -10,6 +10,8 @@ export const ru: Record<keyof typeof en, string> = {
   "downloads.partial": "Неполные данные",
   "analytics.stale": "Устаревшие данные",
   "analytics.unsupported": "Только GitHub",
+  "analytics.subscribers": "Подписчики",
+  "analytics.net": "Изменение между снимками",
   "analytics.lifetime": "За всё время",
   "analytics.auth": "Войдите снова",
   "lb.board": "Доска по меткам",
