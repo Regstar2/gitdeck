@@ -1,6 +1,9 @@
 import type { en } from "./en";
 
 export const ru: Record<keyof typeof en, string> = {
+  "ms.any": "Все вехи",
+  "ms.unassigned": "Без вехи",
+  "ms.unknown": "Данные о вехах недоступны",
   "ms.title": "Вехи",
   "ms.search": "Поиск по вехам",
   "ms.all": "Все репозитории",

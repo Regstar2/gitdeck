@@ -8,10 +8,11 @@ interface Props {
   account: string;
   refresh: number;
   scope: Set<string>;
+  onIssues: (repo: string, number: number) => void;
   onRepo: (repo: string) => void;
 }
 
-export function MilestonesView({ account, refresh, scope, onRepo }: Props) {
+export function MilestonesView({ account, refresh, scope, onIssues, onRepo }: Props) {
   const { t } = useI18n();
   const [groups, setGroups] = useState<Group[]>();
   const [failed, setFailed] = useState(false);
@@ -76,7 +77,9 @@ export function MilestonesView({ account, refresh, scope, onRepo }: Props) {
         <strong>{t(`ms.${row.status}`)}</strong> {row.due_on && row.due_on.slice(0, 10) + " UTC"} ·{" "}
         {row.ratio === null ? t("ms.empty") : <>
           <progress aria-label={t("ms.progress")} value={row.ratio} max={1} /> {Math.floor(row.ratio * 100)}%
-          {" · "}{t("ms.closed")} {row.closed_issues} · {t("ms.remaining")} {row.open_issues}
+          {" · "}{t("ms.closed")} {row.closed_issues} · <button className="btn ghost" onClick={() => onIssues(row.repo, row.number)}>
+            {t("ms.remaining")} {row.open_issues}
+          </button>
         </>}
       </div>
     </article>)}

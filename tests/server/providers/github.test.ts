@@ -78,6 +78,12 @@ const pullRequestNode = {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("GitHubProvider.listIssues", () => {
+  it("preserves absent and explicitly null milestone metadata", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => searchResult([issueNode, { ...issueNode, milestone: null }])));
+    const items = await new GitHubProvider(config).listIssues(account, ["acme"]);
+    expect(items.map(item => item.milestone)).toStrictEqual([undefined, null]);
+  });
+
   it("attaches the open boards of each issue", async () => {
     const fetchMock = vi.fn(async () => searchResult([{
       ...issueNode,
@@ -101,13 +107,15 @@ describe("GitHubProvider.listIssues", () => {
       if (requestsBoards(init)) {
         return json({ errors: [{ message: "Your token has not been granted the required scopes to execute this query." }] });
       }
-      return searchResult([issueNode]);
+      expect(String(init?.body)).toContain("milestone { number title }");
+      return searchResult([{ ...issueNode, milestone: { number: 2, title: "Sprint" } }]);
     });
     vi.stubGlobal("fetch", fetchMock);
 
     const issues = await new GitHubProvider(config).listIssues(account, ["acme"]);
 
     expect(issues.map((issue) => issue.number)).toEqual([1]);
+    expect(issues[0].milestone).toEqual({ number: 2, title: "Sprint" });
     expect(issues[0].boards).toBeUndefined();
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });

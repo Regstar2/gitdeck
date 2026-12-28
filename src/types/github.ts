@@ -28,6 +28,8 @@ export interface GhIssue {
   labels: GhLabel[];
   commentsCount: number;
   assignees?: GhUser[];
+  // Missing metadata is distinct from an explicitly unassigned issue.
+  milestone?: { number: number; title: string } | null;
   boards?: GhBoard[];
 }
 

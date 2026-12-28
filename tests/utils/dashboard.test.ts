@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  selectIssueMilestone,
   buildIssueFacets,
   buildPullRequestFacets,
   filterIssues,
@@ -38,6 +39,33 @@ const issues: GhIssue[] = [
     assignees: [],
   },
 ];
+
+describe("issue milestones", () => {
+  const milestone = { number: 1, title: "Release" };
+  const items = [...issues.map(issue => ({ ...issue, milestone })), issues[0], { ...issues[0], milestone: null }];
+  const filters = {
+    search: "", orgs: new Set<string>(), repos: new Set<string>(), boards: new Set<string>(), excludedBoards: new Set<string>(), boardMode: "include" as const,
+    labels: new Set<string>(), authors: new Set<string>(), excludedAuthors: new Set<string>(), authorMode: "include" as const,
+    assignees: new Set<string>(), dates: { cf: "", ct: "", uf: "", ut: "" }, preset: "",
+  };
+  it("separates identical milestones and unknown metadata", () => {
+    expect(buildIssueFacets(items).milestones.size).toBe(2);
+    expect(filterIssues(items, { ...filters, milestone: "acme/app#1" }, "")).toEqual([items[0]]);
+    expect(filterIssues(items, { ...filters, milestone: "none" }, "")).toEqual([items[3]]);
+  });
+
+  it("navigates to one repository and keeps compatible filters", () => {
+    const next = selectIssueMilestone({
+      ...filters, search: "dark", labels: new Set(["bug"]), assignees: new Set(["bob"]),
+      orgs: new Set(["other"]), repos: new Set(["other/repo"]),
+    }, "acme/app", 1);
+    expect([...next.repos]).toEqual(["acme/app"]);
+    expect(next.milestone).toBe("acme/app#1");
+    expect(filterIssues(items, next, "")).toEqual([items[0]]);
+    expect(filterIssues(items, next, "", new Set(["acme/app"]))).toEqual([]);
+    expect(filterIssues(items, { ...next, search: "export" }, "")).toEqual([]);
+  });
+});
 
 const repos: GhRepo[] = [
   {

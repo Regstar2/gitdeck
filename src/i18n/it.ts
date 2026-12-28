@@ -1,6 +1,9 @@
 import type { en } from "./en";
 
 export const it: Record<keyof typeof en, string> = {
+  "ms.any": "Tutti i traguardi",
+  "ms.unassigned": "Nessun traguardo",
+  "ms.unknown": "Dati sui traguardi non disponibili",
   "ms.title": "Traguardi",
   "ms.search": "Cerca traguardi",
   "ms.all": "Tutti i repository",

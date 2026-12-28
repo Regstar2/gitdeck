@@ -20,6 +20,8 @@ export interface InboxSidebarState {
 type IssueLikeFacets = {
   orgs: Map<string, number>;
   repos: Map<string, number>;
+  milestones?: Map<string, string>;
+  missingMilestones?: number;
   boards?: Map<string, { count: number; label: string }>;
   labels: Map<string, { count: number; color?: string }>;
   authors: Map<string, number>;
@@ -38,6 +40,8 @@ interface SidebarControlsProps {
     orgs: Map<string, number>;
     languages: Map<string, number>;
   };
+  milestonesEnabled?: boolean;
+  issuesLoaded?: boolean;
   boardFilterAvailable?: boolean;
   onSearchChange: (value: string) => void;
   onIssueFiltersChange: (filters: IssueFilters) => void;
@@ -171,6 +175,8 @@ export function SidebarControls({
   issueFacets,
   prFacets,
   repoFacets,
+  milestonesEnabled,
+  issuesLoaded,
   boardFilterAvailable = false,
   onSearchChange,
   onIssueFiltersChange,
@@ -279,6 +285,23 @@ export function SidebarControls({
           <FilterSection title={t("sidebar.repositories")} activeCount={activeFilters.repos.size} dataFor={prMode ? "prs-only" : "issues-only"} onClear={() => onActiveFiltersChange({ ...activeFilters, repos: new Set() })}>
             <CheckList entries={[...activeFacets.repos.entries()]} selected={activeFilters.repos} onToggle={(value) => onActiveFiltersChange({ ...activeFilters, repos: toggleSetValue(activeFilters.repos, value) })} />
           </FilterSection>
+          {issueMode && milestonesEnabled && (
+            <FilterSection title={t("ms.title")} activeCount={issueFilters.milestone ? 1 : 0} dataFor="issues-only"
+              onClear={() => onIssueFiltersChange({ ...issueFilters, milestone: undefined })}>
+              <select aria-label={t("ms.title")} style={{ width: "100%" }} disabled={!issuesLoaded}
+                value={issueFilters.milestone ?? ""}
+                onChange={event => onIssueFiltersChange({ ...issueFilters, milestone: event.target.value || undefined })}>
+                <option value="">{issuesLoaded ? t("ms.any") : t("common.loadingEllipsis")}</option>
+                <option value="none">{t("ms.unassigned")}</option>
+                {issueFilters.milestone && issueFilters.milestone !== "none" && !issueFacets.milestones?.has(issueFilters.milestone) &&
+                  <option value={issueFilters.milestone}>{issueFilters.milestone}</option>}
+                {[...(issueFacets.milestones ?? [])].sort((a, b) => a[1].localeCompare(b[1])).map(([key, label]) =>
+                  <option key={key} value={key}>{label}</option>)}
+              </select>
+              {issuesLoaded && !!issueFacets.missingMilestones &&
+                <small role="status">{t("ms.unknown")} ({issueFacets.missingMilestones})</small>}
+            </FilterSection>
+          )}
           {issueMode && boardFilterAvailable ? (
             <FilterSection
               title={t("sidebar.boards")}
