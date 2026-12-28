@@ -3,6 +3,10 @@ import type { en } from "./en";
 export const fr: Partial<Record<keyof typeof en, string>> = {
   "pins.add": "Épingler",
   "pins.remove": "Désépingler",
+  "topics.any": "Thèmes (au moins un)",
+  "topics.group": "Grouper par thème",
+  "topics.empty": "Sans thème",
+  "topics.unknown": "Thèmes indisponibles",
   "pins.only": "Épinglés uniquement",
   "pins.empty": "Aucun dépôt épinglé",
   "pins.temporary": "Modifications temporaires",

@@ -117,6 +117,7 @@ export interface SnapshotEntry {
 }
 
 export interface GhRepo {
+  topics?: string[];
   id?: string | number;
   nameWithOwner: string;
   name: string;

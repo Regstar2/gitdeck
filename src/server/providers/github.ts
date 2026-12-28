@@ -1,3 +1,4 @@
+import { readTopics, type TopicConnection } from "../../utils/topics";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { readUpstreamJson, requireUpstreamJson } from "../upstream";
@@ -348,6 +349,7 @@ export class GitHubProvider implements Provider {
           forkCount: node.forkCount,
           openIssueCount: node.issues?.totalCount,
           openPrCount: node.pullRequests?.totalCount,
+          topics: readTopics(node.repositoryTopics),
           primaryLanguage: node.primaryLanguage,
           updatedAt: node.updatedAt,
           pushedAt: node.pushedAt,
@@ -596,6 +598,7 @@ query($owner: String!, $cursor: String) {
         description stargazerCount forkCount
         issues(states: OPEN) { totalCount }
         pullRequests(states: OPEN) { totalCount }
+        repositoryTopics(first: 20) { totalCount nodes { topic { name } } }
         primaryLanguage { name }
         updatedAt pushedAt
         visibility
@@ -737,6 +740,7 @@ interface RepoNode {
   forkCount: number;
   issues?: { totalCount: number };
   pullRequests?: { totalCount: number };
+  repositoryTopics?: TopicConnection | null;
   primaryLanguage: { name: string } | null;
   updatedAt: string;
   pushedAt: string;
