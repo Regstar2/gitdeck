@@ -1,3 +1,5 @@
+import { OverviewView } from "./components/views/OverviewView";
+import { summarize } from "./utils/overview";
 import { MilestonesView } from "./components/views/MilestonesView";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
@@ -73,7 +75,7 @@ import { useI18n } from "./i18n/I18nProvider";
 import { useAccounts, useCapability } from "./contexts/AccountContext";
 import { useDashboardData } from "./hooks/useDashboardData";
 
-type Tab = "inbox" | "repos" | "issues" | "prs" | "kanban" | "insights" | "alerts" | "ci" | "digests" | "stars" | "milestones";
+type Tab = "inbox" | "repos" | "issues" | "prs" | "kanban" | "insights" | "alerts" | "ci" | "digests" | "stars" | "milestones" | "overview";
 type Theme = "dark" | "light" | "auto";
 type TextSize = "small" | "normal" | "large";
 
@@ -87,6 +89,7 @@ const TAB_ROUTES: Record<Tab, string> = {
   alerts: "/alerts",
   ci: "/ci",
   digests: "/daily",
+  overview: "/overview",
   milestones: "/milestones",
   stars: "/stars",
 };
@@ -404,7 +407,7 @@ export function App() {
     document.body.classList.toggle("tab-inbox", tab === "inbox");
     document.body.classList.toggle("tab-issues", tab === "issues");
     document.body.classList.toggle("tab-prs", tab === "prs");
-    document.body.classList.toggle("tab-repos", tab === "repos" || tab === "milestones");
+    document.body.classList.toggle("tab-repos", tab === "repos" || tab === "overview" || tab === "milestones");
     document.body.classList.toggle("tab-kanban", tab === "kanban");
     document.body.classList.toggle("tab-insights", tab === "insights");
     document.body.classList.toggle("tab-alerts", tab === "alerts");
@@ -557,7 +560,10 @@ export function App() {
     return sortIssues(filterIssues(nonArchivedIssues, filters, userLogin), issueSort);
   }, [nonArchivedIssues, issueFilters, issueSort, userLogin, milestonesEnabled]);
   const filteredPullRequests = useMemo(() => sortPullRequests(filterPullRequests(nonArchivedPullRequests, prFilters, userLogin), prSort), [nonArchivedPullRequests, prFilters, prSort, userLogin]);
-  const filteredRepos = useMemo(() => sortRepos(filterRepos(repos, issues, repoFilters), issues, repoSort, insightsByRepo), [repos, issues, repoFilters, repoSort, insightsByRepo]);
+  const effectiveSort = tab === "overview" && repoSort.startsWith("health_") ? "pushed_desc" : repoSort;
+  const sortedRepos = useMemo(() => sortRepos(filterRepos(repos, issues, repoFilters), issues, effectiveSort, insightsByRepo), [repos, issues, repoFilters, effectiveSort, insightsByRepo]);
+  const overview = useMemo(() => tab === "overview" ? summarize(sortedRepos) : null, [tab, sortedRepos]);
+  const filteredRepos = overview?.rows ?? sortedRepos;
   const filteredInsights = useMemo(
     () => filteredRepos
       .map((repo) => insightsByRepo.get(repo.nameWithOwner))
@@ -670,7 +676,7 @@ export function App() {
   const search =
     tab === "inbox"
       ? inboxSearch
-      : tab === "repos" || tab === "milestones" || tab === "insights" || tab === "alerts" || tab === "digests"
+      : tab === "repos" || tab === "overview" || tab === "milestones" || tab === "insights" || tab === "alerts" || tab === "digests"
         ? repoFilters.search
         : tab === "prs"
           ? prFilters.search
@@ -689,7 +695,7 @@ export function App() {
     if (tab === "inbox") {
       setInboxSearch(value);
       setInboxPage(1);
-    } else if (tab === "repos" || tab === "milestones" || tab === "insights" || tab === "alerts" || tab === "digests") {
+    } else if (tab === "repos" || tab === "overview" || tab === "milestones" || tab === "insights" || tab === "alerts" || tab === "digests") {
       setRepoFilters({ ...repoFilters, search: value });
       setRepoPage(1);
     } else if (tab === "prs") {
@@ -702,7 +708,7 @@ export function App() {
   }
 
   function resetFilters() {
-    if (tab === "repos" || tab === "milestones" || tab === "insights" || tab === "alerts" || tab === "digests") setRepoFilters(defaultRepoFilters());
+    if (tab === "repos" || tab === "overview" || tab === "milestones" || tab === "insights" || tab === "alerts" || tab === "digests") setRepoFilters(defaultRepoFilters());
     else if (tab === "prs") setPrFilters(defaultPrFilters());
     else setIssueFilters(defaultIssueFilters());
     clearFiltersCache();
@@ -737,8 +743,31 @@ export function App() {
     setSearchParams({ repo: repoModal.nameWithOwner, detail });
   }
 
+  const repoToolbar = (
+    <div className="toolbar">
+      <span className="count-chip"><strong>{countText(visibleRepos.length, reposLoaded)}</strong> {t("common.of")} <span>{countText(filteredRepos.length, reposLoaded)}</span> {t("common.shown")}</span>
+      <div className="spacer" />
+      <label htmlFor="repo-sort">{t("common.sort")}</label>
+      <select id="repo-sort" className="sort" value={effectiveSort} onChange={(event) => setRepoSort(event.target.value)}>
+        <option value="stars_desc">{t("sort.mostStars")}</option>
+        <option value="stars_asc">{t("sort.fewestStars")}</option>
+        <option value="forks_desc">{t("sort.mostForks")}</option>
+        <option value="forks_asc">{t("sort.fewestForks")}</option>
+        <option value="issues_desc">{t("sort.mostOpenIssues")}</option>
+        <option value="issues_asc">{t("sort.fewestOpenIssues")}</option>
+        {!overview && <option value="health_desc">{t("sort.bestHealth")}</option>}
+        {!overview && <option value="health_asc">{t("sort.mostAtRisk")}</option>}
+        <option value="pushed_desc">{t("sort.recentlyPushed")}</option>
+        <option value="updated_desc">{t("sort.recentlyUpdated")}</option>
+        <option value="name_asc">{t("sort.nameAZ")}</option>
+      </select>
+      <button className="btn ghost" onClick={() => downloadJson("repositories.json", filteredRepos)}><ExportIcon /> {t("common.export")}</button>
+    </div>
+  );
+
   const tabs = [
     { key: "inbox" as const, label: t("tabs.inbox"), count: issues.length + pullRequests.length, ready: inboxLoaded, icon: <InboxIcon /> },
+    ...(milestonesEnabled ? [{ key: "overview" as const, label: t("overview.title"), count: 0, ready: true, icon: <PulseIcon /> }] : []),
     { key: "repos" as const, label: t("tabs.repositories"), count: repos.length, ready: reposLoaded, icon: <BookIcon /> },
     { key: "milestones" as const, label: t("ms.title"), count: 0, ready: true, icon: <BoardIcon /> },
     { key: "issues" as const, label: t("tabs.issues"), count: issues.length, ready: issuesLoaded, icon: <IssueIcon /> },
@@ -771,7 +800,7 @@ export function App() {
         owners={owners}
         githubAvatars={activeAccount?.providerKind === "github"}
         onRefresh={() => {
-          if (tab === "milestones") setMilestoneRefresh(value => value + 1);
+          if (tab === "overview" || tab === "milestones") setMilestoneRefresh(value => value + 1);
           return loadData(dataRequirementsForTab(tab, Boolean(routeRepoName), repoDetailTab), true);
         }}
         onOpenFilters={() => setFiltersOpen(true)}
@@ -782,7 +811,7 @@ export function App() {
       <div className="sidebar-backdrop" onClick={() => setFiltersOpen(false)} />
       <div className="layout">
         <SidebarControls
-          tab={tab === "milestones" ? "repos" : tab}
+          tab={tab === "overview" || tab === "milestones" ? "repos" : tab}
           search={search}
           issueFilters={issueFilters}
           prFilters={prFilters}
@@ -812,7 +841,7 @@ export function App() {
                 <button className={`tab ${tab === item.key ? "active" : ""}`} key={item.key} role="tab" aria-busy={tab === item.key && !item.ready} onClick={() => navigateTab(item.key)}>
                   {item.icon}
                   {item.label}
-                  {item.key === "milestones" ? null : item.ready ? <span className="tab-badge">{formatNumber(item.count)}</span> : tab === item.key ? (
+                  {item.key === "overview" || item.key === "milestones" ? null : item.ready ? <span className="tab-badge">{formatNumber(item.count)}</span> : tab === item.key ? (
                     <span className="tab-badge loading" title={t("common.loading")} aria-label={t("common.loading")}><LoadingIcon /></span>
                   ) : null}
                 </button>
@@ -920,6 +949,31 @@ export function App() {
                 onRepo={name => { const repo = reposByName.get(name); if (repo) openRepoModal(repo, "milestones"); }} />
               : <p>{t("common.loadingEllipsis")}</p>
           )}
+          {overview && !accountsLoading && (
+            activeAccount?.providerKind !== "github" ? <p>{t("ms.unsupported")}</p> :
+            !reposLoaded ? <p>{t("common.loadingEllipsis")}</p> :
+            <div className="view-repos" style={{ display: "block" }}>
+              <OverviewView key={activeAccount.id} account={activeAccount.id} summary={overview}
+                visible={visibleRepos} refresh={milestoneRefresh} open={(repo, target) => {
+                  if (target !== "issues" && target !== "prs") return openRepoModal(repo, target);
+                  if (archivedRepoNames.has(repo.nameWithOwner)) {
+                    return openRepoModal(repo, target === "prs" ? "pull-requests" : "issues");
+                  }
+                  const repos = new Set([repo.nameWithOwner]);
+                  if (target === "issues") {
+                    setIssueFilters({ ...defaultIssueFilters(), repos });
+                    setIssuePage(1);
+                  } else {
+                    setPrFilters({ ...defaultPrFilters(), repos });
+                    setPrPage(1);
+                  }
+                  navigateTab(target);
+                }}>
+                {repoToolbar}
+              </OverviewView>
+              <Pagination totalItems={filteredRepos.length} page={repoPageSafe} pageSize={repoPageSize} onPageChange={setRepoPage} onPageSizeChange={(size) => { setRepoPageSize(size); setRepoPage(1); }} />
+            </div>
+          )}
           {tab === "repos" ? (
             <div className="view-repos" style={{ display: "block" }}>
               <section className="stats">
@@ -928,25 +982,7 @@ export function App() {
                 <div className="stat"><div className="k">{t("stats.totalForks")}</div><div className="v">{countText(filteredRepos.reduce((sum, repo) => sum + repo.forkCount, 0), reposLoaded)}</div><div className="sub">{t("stats.acrossShown")}</div></div>
                 <div className="stat"><div className="k">{t("stats.averageHealth")}</div><div className="v">{countText(averageHealth, insightsLoaded)}</div><div className="sub">{t("stats.fromRepoSignals")}</div></div>
               </section>
-              <div className="toolbar">
-                <span className="count-chip"><strong>{countText(visibleRepos.length, reposLoaded)}</strong> {t("common.of")} <span>{countText(filteredRepos.length, reposLoaded)}</span> {t("common.shown")}</span>
-                <div className="spacer" />
-                <label htmlFor="repo-sort">{t("common.sort")}</label>
-                <select id="repo-sort" className="sort" value={repoSort} onChange={(event) => setRepoSort(event.target.value)}>
-                  <option value="stars_desc">{t("sort.mostStars")}</option>
-                  <option value="stars_asc">{t("sort.fewestStars")}</option>
-                  <option value="forks_desc">{t("sort.mostForks")}</option>
-                  <option value="forks_asc">{t("sort.fewestForks")}</option>
-                  <option value="issues_desc">{t("sort.mostOpenIssues")}</option>
-                  <option value="issues_asc">{t("sort.fewestOpenIssues")}</option>
-                  <option value="health_desc">{t("sort.bestHealth")}</option>
-                  <option value="health_asc">{t("sort.mostAtRisk")}</option>
-                  <option value="pushed_desc">{t("sort.recentlyPushed")}</option>
-                  <option value="updated_desc">{t("sort.recentlyUpdated")}</option>
-                  <option value="name_asc">{t("sort.nameAZ")}</option>
-                </select>
-                <button className="btn ghost" onClick={() => downloadJson("repositories.json", filteredRepos)}><ExportIcon /> {t("common.export")}</button>
-              </div>
+              {repoToolbar}
               <RepoGrid
                 repos={visibleRepos}
                 issues={issues}

@@ -124,6 +124,7 @@ export interface GhRepo {
   stargazerCount: number;
   forkCount: number;
   openIssueCount?: number;
+  openPrCount?: number;
   primaryLanguage: { name: string } | null;
   updatedAt: string;
   pushedAt: string;
