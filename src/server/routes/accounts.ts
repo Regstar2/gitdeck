@@ -1,3 +1,4 @@
+import { invalidateMilestones } from "../milestones";
 import { buildGitLabInstanceConfig } from "../../utils/gitlab";
 import {
   add as addAccount,
@@ -42,6 +43,7 @@ function invalidateAccountCaches(): void {
   invalidateDataCache();
   invalidateNotificationsCache();
   invalidateCIHealthCache();
+  invalidateMilestones();
   invalidateReceivedStarsCache();
 }
 

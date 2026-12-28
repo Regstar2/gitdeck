@@ -1,3 +1,4 @@
+import { MilestonesView } from "./components/views/MilestonesView";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -71,7 +72,7 @@ import { useI18n } from "./i18n/I18nProvider";
 import { useAccounts, useCapability } from "./contexts/AccountContext";
 import { useDashboardData } from "./hooks/useDashboardData";
 
-type Tab = "inbox" | "repos" | "issues" | "prs" | "kanban" | "insights" | "alerts" | "ci" | "digests" | "stars";
+type Tab = "inbox" | "repos" | "issues" | "prs" | "kanban" | "insights" | "alerts" | "ci" | "digests" | "stars" | "milestones";
 type Theme = "dark" | "light" | "auto";
 type TextSize = "small" | "normal" | "large";
 
@@ -85,6 +86,7 @@ const TAB_ROUTES: Record<Tab, string> = {
   alerts: "/alerts",
   ci: "/ci",
   digests: "/daily",
+  milestones: "/milestones",
   stars: "/stars",
 };
 
@@ -171,6 +173,7 @@ export function App() {
   const { t, language } = useI18n();
   const countText = (value: number, ready: boolean) => ready ? formatNumber(value) : t("common.loading");
   const projectsEnabled = useCapability("projects");
+  const [milestoneRefresh, setMilestoneRefresh] = useState(0);
   const starsEnabled = useCapability("stargazerHistory");
   const { active: activeAccount, loading: accountsLoading } = useAccounts();
   const activeAccountId = activeAccount?.id ?? null;
@@ -400,7 +403,7 @@ export function App() {
     document.body.classList.toggle("tab-inbox", tab === "inbox");
     document.body.classList.toggle("tab-issues", tab === "issues");
     document.body.classList.toggle("tab-prs", tab === "prs");
-    document.body.classList.toggle("tab-repos", tab === "repos");
+    document.body.classList.toggle("tab-repos", tab === "repos" || tab === "milestones");
     document.body.classList.toggle("tab-kanban", tab === "kanban");
     document.body.classList.toggle("tab-insights", tab === "insights");
     document.body.classList.toggle("tab-alerts", tab === "alerts");
@@ -662,7 +665,7 @@ export function App() {
   const search =
     tab === "inbox"
       ? inboxSearch
-      : tab === "repos" || tab === "insights" || tab === "alerts" || tab === "digests"
+      : tab === "repos" || tab === "milestones" || tab === "insights" || tab === "alerts" || tab === "digests"
         ? repoFilters.search
         : tab === "prs"
           ? prFilters.search
@@ -681,7 +684,7 @@ export function App() {
     if (tab === "inbox") {
       setInboxSearch(value);
       setInboxPage(1);
-    } else if (tab === "repos" || tab === "insights" || tab === "alerts" || tab === "digests") {
+    } else if (tab === "repos" || tab === "milestones" || tab === "insights" || tab === "alerts" || tab === "digests") {
       setRepoFilters({ ...repoFilters, search: value });
       setRepoPage(1);
     } else if (tab === "prs") {
@@ -694,7 +697,7 @@ export function App() {
   }
 
   function resetFilters() {
-    if (tab === "repos" || tab === "insights" || tab === "alerts" || tab === "digests") setRepoFilters(defaultRepoFilters());
+    if (tab === "repos" || tab === "milestones" || tab === "insights" || tab === "alerts" || tab === "digests") setRepoFilters(defaultRepoFilters());
     else if (tab === "prs") setPrFilters(defaultPrFilters());
     else setIssueFilters(defaultIssueFilters());
     clearFiltersCache();
@@ -732,6 +735,7 @@ export function App() {
   const tabs = [
     { key: "inbox" as const, label: t("tabs.inbox"), count: issues.length + pullRequests.length, ready: inboxLoaded, icon: <InboxIcon /> },
     { key: "repos" as const, label: t("tabs.repositories"), count: repos.length, ready: reposLoaded, icon: <BookIcon /> },
+    { key: "milestones" as const, label: t("ms.title"), count: 0, ready: true, icon: <BoardIcon /> },
     { key: "issues" as const, label: t("tabs.issues"), count: issues.length, ready: issuesLoaded, icon: <IssueIcon /> },
     { key: "prs" as const, label: t("tabs.pullRequests"), count: pullRequests.length, ready: prsLoaded, icon: <PulseIcon /> },
     { key: "insights" as const, label: t("tabs.insights"), count: filteredInsights.length, ready: insightsLoaded, icon: <PulseIcon /> },
@@ -761,7 +765,10 @@ export function App() {
         authLogin={authLogin}
         owners={owners}
         githubAvatars={activeAccount?.providerKind === "github"}
-        onRefresh={() => loadData(dataRequirementsForTab(tab, Boolean(routeRepoName), repoDetailTab), true)}
+        onRefresh={() => {
+          if (tab === "milestones") setMilestoneRefresh(value => value + 1);
+          return loadData(dataRequirementsForTab(tab, Boolean(routeRepoName), repoDetailTab), true);
+        }}
         onOpenFilters={() => setFiltersOpen(true)}
         onOpenPalette={() => setPaletteOpen(true)}
         onLogout={() => void handleLogout()}
@@ -770,7 +777,7 @@ export function App() {
       <div className="sidebar-backdrop" onClick={() => setFiltersOpen(false)} />
       <div className="layout">
         <SidebarControls
-          tab={tab}
+          tab={tab === "milestones" ? "repos" : tab}
           search={search}
           issueFilters={issueFilters}
           prFilters={prFilters}
@@ -798,7 +805,7 @@ export function App() {
                 <button className={`tab ${tab === item.key ? "active" : ""}`} key={item.key} role="tab" aria-busy={tab === item.key && !item.ready} onClick={() => navigateTab(item.key)}>
                   {item.icon}
                   {item.label}
-                  {item.ready ? <span className="tab-badge">{formatNumber(item.count)}</span> : tab === item.key ? (
+                  {item.key === "milestones" ? null : item.ready ? <span className="tab-badge">{formatNumber(item.count)}</span> : tab === item.key ? (
                     <span className="tab-badge loading" title={t("common.loading")} aria-label={t("common.loading")}><LoadingIcon /></span>
                   ) : null}
                 </button>
@@ -894,6 +901,13 @@ export function App() {
             </div>
           ) : null}
 
+          {tab === "milestones" && !accountsLoading && (
+            activeAccount?.providerKind !== "github" ? <p>{t("ms.unsupported")}</p> :
+              reposLoaded ? <MilestonesView key={activeAccount.id} account={activeAccount.id}
+                refresh={milestoneRefresh} scope={new Set(filteredRepos.map(repo => repo.nameWithOwner))}
+                onRepo={name => { const repo = reposByName.get(name); if (repo) openRepoModal(repo, "milestones"); }} />
+              : <p>{t("common.loadingEllipsis")}</p>
+          )}
           {tab === "repos" ? (
             <div className="view-repos" style={{ display: "block" }}>
               <section className="stats">
