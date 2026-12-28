@@ -257,7 +257,7 @@ export interface RepoRelease {
   created_at?: string | null;
   body?: string | null;
   assets: RepoReleaseAsset[];
-  totalDownloads: number;
+  totalDownloads: number | null;
 }
 
 export interface RepoCommit {
@@ -401,6 +401,7 @@ export interface RepoInsight {
   forksDelta: number | null;
   releaseCount: number | null;
   totalDownloads: number | null;
+  releaseRows?: ReturnType<typeof import("../utils/downloads").downloads>["releases"];
   recentDownloads: number | null;
   viewsCount: number | null;
   viewsUniques: number | null;

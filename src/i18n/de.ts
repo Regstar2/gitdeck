@@ -1,6 +1,12 @@
 import type { en } from "./en";
 
 export const de: Partial<Record<keyof typeof en, string>> = {
+  "downloads.scope": "Nur GitHub-Release-Dateien einschließlich veröffentlichter Vorabversionen. Ohne Entwürfe, Quellarchive, Pakete und externe Downloads.",
+  "downloads.window": "Gesamtdownloads der in den letzten {days} Tagen veröffentlichten Versionen",
+  "downloads.empty": "Keine veröffentlichten Versionen",
+  "downloads.files": "Keine Dateien",
+  "downloads.pre": "Vorabversion",
+  "downloads.partial": "Unvollständige Daten",
   "analytics.stale": "Veraltet",
   "analytics.unsupported": "Nur GitHub",
   "analytics.lifetime": "Gesamtzeit",

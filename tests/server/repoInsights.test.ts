@@ -28,7 +28,7 @@ it("preserves measured zeros and empty release history", async () => {
 it("keeps downloads when traffic access is denied", async () => {
   vi.mocked(ghApiJson).mockResolvedValueOnce({ ok: false, status: 403, error: "private details" });
   vi.mocked(restApiPaginate).mockResolvedValueOnce({
-    ok: true, data: [{ published_at: new Date().toISOString(), assets: [{ download_count: 42 }] }],
+    ok: true, data: [{ id: 1, published_at: new Date().toISOString(), assets: [{ id: 2, download_count: 42 }] }],
   });
   const result = await insight();
   expect(result).toMatchObject({
@@ -44,4 +44,10 @@ it("keeps traffic and security after a rejected release request", async () => {
     viewsCount: 350, viewsUniques: 60, securityAlertsCount: 2, releasesError: "failed",
     totalDownloads: null, recentDownloads: null, releaseCount: null, opportunities: [],
   });
+});
+
+it("withholds download totals after rate limiting", async () => {
+  vi.mocked(ghApiJson).mockResolvedValueOnce({ ok: true, data: { count: 10 } });
+  vi.mocked(restApiPaginate).mockResolvedValueOnce({ ok: false, status: 429, error: "limited" });
+  expect(await insight()).toMatchObject({ viewsCount: 10, totalDownloads: null, recentDownloads: null });
 });

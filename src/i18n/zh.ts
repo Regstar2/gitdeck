@@ -1,6 +1,12 @@
 import type { en } from "./en";
 
 export const zh: Partial<Record<keyof typeof en, string>> = {
+  "downloads.scope": "仅统计 GitHub 发布附件，包含已发布的预发布版本，不含草稿、源码压缩包、软件包和外部下载。",
+  "downloads.window": "最近 {days} 天发布的版本的累计下载量",
+  "downloads.empty": "暂无已发布版本",
+  "downloads.files": "无附件",
+  "downloads.pre": "预发布版本",
+  "downloads.partial": "数据不完整",
   "analytics.stale": "数据已过期",
   "analytics.unsupported": "仅 GitHub",
   "analytics.lifetime": "全部时间",

@@ -57,8 +57,9 @@ export function buildRepoInsight(input: RepoInsightInput): RepoInsight {
   if (daysSincePush <= 7) healthScore += 10;
   if ((starsDelta ?? 0) > 0) healthScore += Math.min(8, starsDelta ?? 0);
   if ((forksDelta ?? 0) > 0) healthScore += Math.min(4, forksDelta ?? 0);
+  // Score lifetime reach independently of the 14-day traffic window.
+  if (totalDownloads !== null) healthScore += Math.min(6, Math.floor(Math.log10(1 + totalDownloads)));
   if (recentDownloads !== null && recentDownloads > 0) healthScore += Math.min(10, Math.floor(recentDownloads / 25));
-  if (viewsCount !== null && viewsCount > 0 && totalDownloads !== null && totalDownloads > 0) healthScore += Math.min(6, Math.floor(totalDownloads / Math.max(viewsCount, 1) * 10));
   healthScore = clamp(Math.round(healthScore), 0, 100);
 
   const alerts: string[] = [];
@@ -71,7 +72,6 @@ export function buildRepoInsight(input: RepoInsightInput): RepoInsight {
   if (viewsCount !== null && viewsCount > 250 && (releaseCount === 0 || (daysSinceRelease !== null && daysSinceRelease > 120))) alerts.push("Traffic is active but the release cadence is cold.");
   if (totalDownloads !== null && totalDownloads > 100 && staleIssueCount >= 2) alerts.push("Downloads are healthy, but maintenance debt is building up.");
 
-  if (viewsCount !== null && viewsCount > 200 && totalDownloads !== null && totalDownloads < 50) opportunities.push("Traffic is landing, but downloads are not converting yet.");
   if ((starsDelta ?? 0) >= 5 || (forksDelta ?? 0) >= 3) opportunities.push("Momentum is growing; this repo could use a stronger release push.");
   if (releaseCount === 0 && viewsCount !== null && viewsCount > 100) opportunities.push("This repo gets attention without any formal releases.");
   if (repoIssues.length === 0 && viewsCount !== null && viewsCount > 0 && totalDownloads !== null && totalDownloads > 0) opportunities.push("Healthy adoption with low support load; a good candidate for promotion.");
@@ -79,8 +79,6 @@ export function buildRepoInsight(input: RepoInsightInput): RepoInsight {
   if (daysSinceRelease !== null && daysSinceRelease <= RECENT_RELEASE_DAYS && viewsCount !== null && viewsCount > 0) {
     correlations.push("Recent release activity overlaps with active repository traffic.");
   }
-  if (viewsCount !== null && viewsCount > 0 && recentDownloads !== null && recentDownloads > 0) correlations.push("Traffic is converting into recent release downloads.");
-  if (viewsCount !== null && viewsCount > 0 && totalDownloads !== null && totalDownloads > viewsCount) correlations.push("Downloads exceed the last 14 days of views, suggesting long-tail adoption.");
 
   return {
     repo: input.repo.nameWithOwner,

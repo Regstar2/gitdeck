@@ -1,4 +1,10 @@
 export const en = {
+  "downloads.scope": "GitHub release assets only. Includes published prereleases. Excludes drafts, source archives, packages and external downloads.",
+  "downloads.window": "Lifetime downloads for releases published in the last {days} days",
+  "downloads.empty": "No published releases",
+  "downloads.files": "No assets",
+  "downloads.pre": "Prerelease",
+  "downloads.partial": "Incomplete data",
   "analytics.stale": "Cached · outdated",
   "analytics.unsupported": "GitHub only",
   "analytics.lifetime": "All time",
