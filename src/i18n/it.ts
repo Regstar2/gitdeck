@@ -10,6 +10,8 @@ export const it: Record<keyof typeof en, string> = {
   "downloads.partial": "Dati incompleti",
   "analytics.stale": "Dati obsoleti",
   "analytics.unsupported": "Solo GitHub",
+  "analytics.subscribers": "Osservatori",
+  "analytics.net": "Variazione netta tra rilevazioni",
   "analytics.lifetime": "Da sempre",
   "analytics.auth": "Accedi di nuovo",
   "lb.board": "Bacheca per etichette",

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { analytics } from "../../src/utils/analytics";
+import { analytics, netChange } from "../../src/utils/analytics";
 import type { GhRepo, RepoInsight } from "../../src/types/github";
 
 const repo = (nameWithOwner: string, stargazerCount?: number) => ({ nameWithOwner, stargazerCount } as GhRepo);
@@ -24,4 +24,28 @@ it("excludes unselected traffic and identifies stale results", () => {
   const data = [a, b].map(r => ({ repo: r.nameWithOwner, viewsCount: 7 } as RepoInsight));
   expect(analytics([a], data, true, time, "2020-01-01").metrics[3])
     .toMatchObject({ value: 7, stale: true, window: "14d" });
+});
+
+it("separates subscribers from stars and preserves coverage and zero", () => {
+  const x = { ...repo("a/x", 100), subscriberCount: 4 };
+  const measure = (rows: GhRepo[], github = true) => analytics(rows, [], github, time, "").metrics;
+  const result = measure([x, { ...x, nameWithOwner: "A/X" }]);
+  expect(result[0].value).toBe(100);
+  expect(result[4]).toMatchObject({ value: 4, selected: 1, status: "complete" });
+  expect(measure([x, b])[4]).toMatchObject({ value: 4, measured: 1, status: "partial" });
+  expect(measure([b])[4].value).toBeNull();
+  expect(measure([{ ...x, subscriberCount: 0 }])[4].value).toBe(0);
+  expect(measure([x], false)[4].status).toBe("unsupported");
+});
+
+it("requires two matching observed endpoints for signed changes", () => {
+  const first = { date: "2026-01-01", stars: 100, forks: 3 };
+  const last = { date: "2026-01-04", stars: 95, forks: 5 };
+  const x = { ...a, history: [first, last] };
+  expect(netChange([x])).toEqual({ start: first.date, end: last.date, stars: -5, forks: 2 });
+  expect(netChange([x, { ...b, history: x.history }])?.stars).toBe(-10);
+  expect(netChange([{ ...a, history: [first] }])).toBeNull();
+  expect(netChange([x, b])).toBeNull();
+  expect(netChange([x, { ...b, history: [{ ...first, date: "2026-01-02" }, last] }])).toBeNull();
+  expect(netChange([x, { ...b, history: [first, { ...last, date: "2026-01-03" }] }])).toBeNull();
 });

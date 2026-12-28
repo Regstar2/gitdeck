@@ -3,9 +3,10 @@ import { DownloadDetails } from "./DownloadDetails";
 import { useEffect, useState } from "react";
 import { useI18n } from "../../i18n/I18nProvider";
 import type { GhRepo, RepoInsight } from "../../types/github";
-import { analytics } from "../../utils/analytics";
+import { analytics, netChange } from "../../utils/analytics";
 
 const labels = {
+  subscribers: "analytics.subscribers",
   stars: "stats.totalStars", forks: "stats.totalForks",
   downloads: "repoDetails.releaseDownloads", views: "repoDetails.views14",
 } as const;
@@ -23,6 +24,11 @@ export function AnalyticsSummary(props: {
   }, []);
   const { rows, metrics } = analytics(props.repos, props.insights, props.github, props.fetchedAt, props.generatedAt, now);
   if (!rows.length) return <p>{t("stats.repositories")} · 0</p>;
+  const signed = new Intl.NumberFormat(language, { signDisplay: "exceptZero" });
+  function change(group: GhRepo[]) {
+    const delta = netChange(group);
+    return delta ? <span>{delta.start} → {delta.end} UTC · {t("repoDetails.stars")} {signed.format(delta.stars)} · {t("repoDetails.forks")} {signed.format(delta.forks)}</span> : "—";
+  }
   return <>
     <details>
       <summary>{t("stats.repositories")} · {rows.length}</summary>
@@ -47,6 +53,25 @@ export function AnalyticsSummary(props: {
         </div>;
       })}
     </section>
+    {props.github && <details>
+      <summary>{t("repoDetails.stars")} · {t("repoDetails.forks")} · {t("analytics.subscribers")}</summary>
+      <p>{t("analytics.net")} · {change(rows)}</p>
+      <div style={{ overflowX: "auto" }}>
+        <table>
+          <thead><tr>
+            <th>{t("stats.repositories")}</th><th>{t("repoDetails.stars")}</th>
+            <th>{t("repoDetails.forks")}</th><th>{t("analytics.subscribers")}</th>
+            <th>{t("analytics.net")}</th>
+          </tr></thead>
+          <tbody>{rows.map(repo => <tr key={repo.nameWithOwner}>
+            <th scope="row"><a href={repo.url} target="_blank" rel="noreferrer">{repo.nameWithOwner}</a></th>
+            {[repo.stargazerCount, repo.forkCount, repo.subscriberCount].map((count, i) =>
+              <td key={i}>{count?.toLocaleString(language) ?? "—"}</td>)}
+            <td>{change([repo])}</td>
+          </tr>)}</tbody>
+        </table>
+      </div>
+    </details>}
     {props.github && !props.loading && <TrafficDetails rows={rows} insights={props.insights} generatedAt={props.generatedAt} />}
     {props.github && !props.loading && <DownloadDetails rows={rows} insights={props.insights} now={now} />}
   </>;

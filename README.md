@@ -1,5 +1,17 @@
 # Gitdeck
 
+### Repository audience
+
+GitHub totals cover the filtered repositories. Watchers are notification subscribers
+from GraphQL Repository.watchers.totalCount. REST watchers_count can mirror stars.
+A dash indicates missing data. Counts are summed per repository, so the same
+person can contribute to multiple repositories.
+
+Net changes compare the first and last available UTC snapshots (up to 30 observations).
+The combined change requires identical endpoint dates for every selected repository.
+Gaps are possible. Received Stars lists current stars with recorded timestamps and
+cannot reconstruct removals or historical totals.
+
 ### Label board
 
 Open Issues and toggle Label board to see all filtered results before pagination.

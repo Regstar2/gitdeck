@@ -1,6 +1,6 @@
 import type { GhRepo, RepoInsight } from "../types/github";
 
-type Unit = "stars" | "forks" | "downloads" | "views";
+type Unit = "stars" | "forks" | "downloads" | "views" | "subscribers";
 export interface Metric {
   unit: Unit;
   window: "current" | "lifetime" | "14d";
@@ -46,5 +46,23 @@ export function analytics(repos: GhRepo[], insights: RepoInsight[], github: bool
     metric("forks", "current", r => r.forkCount),
     metric("downloads", "lifetime", (_, i) => i?.totalDownloads),
     metric("views", "14d", (_, i) => i?.viewsCount),
+    metric("subscribers", "current", r => r.subscriberCount),
   ] };
+}
+
+export function netChange(rows: GhRepo[]) {
+  if (!rows.length) return null;
+  let start = "", end = "", stars = 0, forks = 0;
+  for (const { history } of rows) {
+    if (!history || history.length < 2) return null;
+    const first = history[0], last = history[history.length - 1];
+    if (!first.date || !last.date || first.date >= last.date ||
+        (start && (start !== first.date || end !== last.date))) return null;
+    if (![first.stars, last.stars, first.forks, last.forks].every(n => Number.isInteger(n) && n >= 0)) return null;
+    start = first.date;
+    end = last.date;
+    stars += last.stars - first.stars;
+    forks += last.forks - first.forks;
+  }
+  return { start, end, stars, forks };
 }
