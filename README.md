@@ -299,3 +299,10 @@ Before opening a PR, please skim [AGENTS.md](AGENTS.md) for the project conventi
 ## License
 
 MIT License — see [LICENSE](LICENSE).
+
+### Milestone calendar
+
+List and calendar share filters and loaded open milestones. Both use UTC calendar days.
+Date-only values retain their date. Timestamps with offsets are converted to UTC.
+A milestone becomes overdue at midnight UTC after its due day. The grid shows one
+month, while the deadline lists below include all matching months and undated work.

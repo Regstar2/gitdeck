@@ -1,6 +1,11 @@
 import type { en } from "./en";
 
 export const ru: Record<keyof typeof en, string> = {
+  "ms.list": "Список",
+  "ms.calendar": "Календарь",
+  "ms.previous": "Предыдущий месяц",
+  "ms.next": "Следующий месяц",
+  "ms.emptyMonth": "В этом месяце нет сроков по выбранным фильтрам",
   "ms.any": "Все вехи",
   "ms.unassigned": "Без вехи",
   "ms.unknown": "Данные о вехах недоступны",
