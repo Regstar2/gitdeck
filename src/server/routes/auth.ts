@@ -1,3 +1,4 @@
+import { invalidateMilestones } from "../milestones";
 import { getAuthMode } from "../authProvider";
 import { invalidateCIHealthCache } from "../ciHealth";
 import { HOST, PORT } from "../config";
@@ -59,6 +60,7 @@ async function signOut(ctx: RouteContext): Promise<void> {
   invalidateDataCache();
   invalidateNotificationsCache();
   invalidateCIHealthCache();
+  invalidateMilestones();
   invalidateReceivedStarsCache();
   sendJson(ctx.res, 200, { ok: true });
 }

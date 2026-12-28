@@ -1,4 +1,4 @@
-export type DashboardTab = "inbox" | "repos" | "issues" | "prs" | "kanban" | "insights" | "alerts" | "ci" | "digests" | "stars";
+export type DashboardTab = "inbox" | "repos" | "issues" | "prs" | "kanban" | "insights" | "alerts" | "ci" | "digests" | "stars" | "milestones";
 
 export type DashboardResource = "repos" | "issues" | "prs";
 
@@ -37,6 +37,7 @@ export function dataRequirementsForTab(
       resources.add("prs");
       break;
     case "ci":
+    case "milestones":
     case "stars":
       resources.add("repos");
       break;
