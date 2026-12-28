@@ -1,6 +1,11 @@
 import type { en } from "./en";
 
 export const fr: Partial<Record<keyof typeof en, string>> = {
+  "pins.add": "Épingler",
+  "pins.remove": "Désépingler",
+  "pins.only": "Épinglés uniquement",
+  "pins.empty": "Aucun dépôt épinglé",
+  "pins.temporary": "Modifications temporaires",
   "closed.title": "Tickets fermés pendant la période",
   "closed.definition": "Tickets actuellement fermés selon leur dernière date de fermeture, hors pull requests. Les fermetures antérieures et les tickets rouverts ne sont pas comptés. Dates inclusives en UTC.",
   "closed.period": "Période",

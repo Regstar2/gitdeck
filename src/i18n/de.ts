@@ -1,6 +1,11 @@
 import type { en } from "./en";
 
 export const de: Partial<Record<keyof typeof en, string>> = {
+  "pins.add": "Anheften",
+  "pins.remove": "Lösen",
+  "pins.only": "Nur angeheftete",
+  "pins.empty": "Keine angehefteten Repositorys",
+  "pins.temporary": "Änderungen sind temporär",
   "closed.title": "Geschlossene Issues im Zeitraum",
   "closed.definition": "Derzeit geschlossene Issues nach dem letzten Schließdatum, ohne Pull Requests. Frühere Schließungen und wiedereröffnete Issues zählen nicht. Inklusive UTC-Kalendertage.",
   "closed.period": "Zeitraum",

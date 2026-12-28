@@ -1,6 +1,11 @@
 import type { en } from "./en";
 
 export const zh: Partial<Record<keyof typeof en, string>> = {
+  "pins.add": "置顶",
+  "pins.remove": "取消置顶",
+  "pins.only": "仅显示置顶",
+  "pins.empty": "暂无置顶仓库",
+  "pins.temporary": "更改仅临时生效",
   "closed.title": "期间已关闭的问题",
   "closed.definition": "按最近关闭日期统计当前已关闭的问题，不包含拉取请求。不计过去的关闭事件及已重新打开的问题。日期按 UTC 日历日计算，包含起止日期。",
   "closed.period": "期间",
