@@ -1,3 +1,4 @@
+import { downloads } from "../../utils/downloads";
 import { metricRequest } from "../metricRequest";
 import type { RepoSecuritySummary } from "../../types/github";
 import { ghApiJson, gql, restApiPaginate, type RestResult } from "../githubClient";
@@ -239,11 +240,11 @@ interface RestRelease {
 
 function normaliseReleases(releases: RestRelease[] | null | undefined) {
   return (releases ?? []).map((release) => {
-    const assets = release.assets ?? [];
+    const assets = (release.assets ?? []).filter(a => !("state" in a && a.state === "deleted"));
     return {
       ...release,
       assets,
-      totalDownloads: assets.reduce((sum, asset) => sum + (asset.download_count || 0), 0),
+      totalDownloads: downloads([release]).total,
     };
   });
 }

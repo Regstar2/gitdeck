@@ -1,6 +1,12 @@
 import type { en } from "./en";
 
 export const it: Record<keyof typeof en, string> = {
+  "downloads.scope": "Solo file delle release GitHub, incluse le prerelease pubblicate. Esclusi bozze, archivi sorgente, pacchetti e download esterni.",
+  "downloads.window": "Download totali delle release pubblicate negli ultimi {days} giorni",
+  "downloads.empty": "Nessuna release pubblicata",
+  "downloads.files": "Nessun file",
+  "downloads.pre": "Prerelease",
+  "downloads.partial": "Dati incompleti",
   "analytics.stale": "Dati obsoleti",
   "analytics.unsupported": "Solo GitHub",
   "analytics.lifetime": "Da sempre",

@@ -1,3 +1,4 @@
+import { downloads } from "../../utils/downloads";
 import { useEffect, useRef, useState } from "react";
 import {
   addRepoAlias,
@@ -499,7 +500,8 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
   const isTemplate = repo.isTemplate || details?.meta?.is_template;
   const isReadOnly = ["READ", "TRIAGE"].includes(repo.viewerPermission ?? "") || details?.meta?.permissions?.push === false;
   const homepage = details?.meta?.homepage?.trim() || null;
-  const totalReleaseDownloads = releases.reduce((sum, release) => sum + release.totalDownloads, 0);
+  const totalReleaseDownloads = details?.releases && !releases.some(r => !r.draft && r.totalDownloads == null)
+    ? downloads(releases).total : null;
   const releasesLoading = activeTab === "releases" && (loading || (!loadedTabs.has("releases") && !failedTabs.has("releases")));
   const stableReleases = releases.filter((release) => !release.prerelease && !release.draft);
   const preReleases = releases.filter((release) => release.prerelease && !release.draft);
@@ -1056,7 +1058,7 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
             {releasesReady ? <div className="repo-detail-traffic-grid">
               <div className="repo-detail-traffic-card">
                 <span className="repo-detail-traffic-label">{t("repoDetails.releaseDownloads")}</span>
-                <strong>{formatNumber(totalReleaseDownloads)}</strong>
+                <strong>{totalReleaseDownloads === null ? "—" : formatNumber(totalReleaseDownloads)}</strong>
                 <em>{releases.length ? t("repoDetails.totalReleases", { count: formatNumber(releases.length) }) : t("repoDetails.noReleasesFound")}</em>
               </div>
               <div className="repo-detail-traffic-card">
@@ -1100,7 +1102,7 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
                         </span>
                         <span>{release.tag_name} · {formatReleaseDate(release.published_at, t("repoDetails.unpublished"))}</span>
                       </div>
-                      <span>{t("repoDetails.downloads", { count: formatNumber(release.totalDownloads) })}</span>
+                      <span>{t("repoDetails.downloads", { count: release.totalDownloads == null ? "—" : formatNumber(release.totalDownloads) })}</span>
                     </button>
                     {openReleaseIds.includes(release.id) ? (
                       <div className="repo-detail-release-assets">
@@ -1115,7 +1117,7 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
                           release.assets.map((asset) => (
                             <a href={asset.browser_download_url || release.html_url} target="_blank" rel="noreferrer" key={asset.id}>
                               <span>{asset.name}</span>
-                              <em>{t("repoDetails.downloads", { count: formatNumber(asset.download_count) })} · {formatBytes(asset.size || 0)}</em>
+                              <em>{t("repoDetails.downloads", { count: asset.download_count == null ? "—" : formatNumber(asset.download_count) })} · {formatBytes(asset.size || 0)}</em>
                             </a>
                           ))
                         ) : (

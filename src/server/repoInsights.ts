@@ -8,49 +8,37 @@ import { getIssuesCached, getReposCached } from "./dashboardData";
 import { ghApiJson, restApiPaginate } from "./githubClient";
 import { sendJsonCacheable } from "./http";
 
-interface ReleaseAssetApi {
-  download_count: number;
-}
-
-interface ReleaseApi {
-  published_at: string | null;
-  assets?: ReleaseAssetApi[];
-}
+import { downloads, windowTotal, type ReleaseInput } from "../utils/downloads";
 
 async function fetchInsightForRepo(repo: GhRepo, issues: GhIssue[]): Promise<RepoInsight> {
   const [views, releases, security] = await Promise.all([
     metricRequest(ghApiJson(`/repos/${repo.nameWithOwner}/traffic/views`)),
-    metricRequest(restApiPaginate<ReleaseApi>(`/repos/${repo.nameWithOwner}/releases?per_page=100`)),
+    metricRequest(restApiPaginate<ReleaseInput>(`/repos/${repo.nameWithOwner}/releases?per_page=100`)),
     fetchRepoSecuritySummary(repo.nameWithOwner).catch(() => ({ totalOpen: 0, unavailable: true })),
   ]);
-  const releaseList = releases.ok ? releases.data : [];
-  const totalDownloads = releaseList.reduce((sum, release) => (
-    sum + (release.assets ?? []).reduce((assetSum, asset) => assetSum + (asset.download_count || 0), 0)
-  ), 0);
-  const recentDownloads = releaseList
-    .filter((release) => release.published_at && Date.now() - new Date(release.published_at).getTime() <= 30 * 86_400_000)
-    .reduce((sum, release) => sum + (release.assets ?? []).reduce((assetSum, asset) => assetSum + (asset.download_count || 0), 0), 0);
-  const latestReleasePublishedAt = releaseList
-    .map((release) => release.published_at)
-    .filter((value): value is string => Boolean(value))
-    .sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? null;
+  const stats = releases.ok ? downloads(releases.data) : null;
+  const totalDownloads = stats?.total ?? null;
+  const recentDownloads = stats && totalDownloads !== null ? windowTotal(stats.releases, 30) : null;
+  const latestReleasePublishedAt = stats?.releases.length
+    ? new Date(stats.releases[0].published).toISOString() : null;
 
   const viewData = views.ok ? (views.data as { count?: number; uniques?: number } | null) : null;
 
-  return buildRepoInsight({
+  const insight = buildRepoInsight({
     viewsError: views.ok ? null : views.error,
     releasesError: releases.ok ? null : releases.error,
     repo,
     issues,
     viewsCount: viewData?.count ?? null,
     viewsUniques: viewData?.uniques ?? null,
-    releaseCount: releases.ok ? releaseList.length : null,
-    totalDownloads: releases.ok ? totalDownloads : null,
-    recentDownloads: releases.ok ? recentDownloads : null,
+    releaseCount: stats && totalDownloads !== null ? stats.releases.length : null,
+    totalDownloads,
+    recentDownloads,
     latestReleasePublishedAt,
     securityAlertsCount: security.totalOpen,
     securityAlertsUnavailable: security.unavailable,
   });
+  return { ...insight, releaseRows: stats?.releases };
 }
 
 async function mapWithConcurrency<T, R>(items: T[], concurrency: number, worker: (item: T) => Promise<R>): Promise<R[]> {

@@ -1,3 +1,4 @@
+import { DownloadDetails } from "./DownloadDetails";
 import { useEffect, useState } from "react";
 import { useI18n } from "../../i18n/I18nProvider";
 import type { GhRepo, RepoInsight } from "../../types/github";
@@ -45,5 +46,6 @@ export function AnalyticsSummary(props: {
         </div>;
       })}
     </section>
+    {props.github && !props.loading && <DownloadDetails rows={rows} insights={props.insights} now={now} />}
   </>;
 }

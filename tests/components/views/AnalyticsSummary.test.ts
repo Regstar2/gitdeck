@@ -18,3 +18,21 @@ it("keeps downloads and partial stars visible when traffic is denied", () => {
   expect(html).toContain(">6<");
   expect(html).toContain("Partial data 1/2");
 });
+
+it("renders cumulative publication cohorts and links to individual releases", () => {
+  const html = renderToStaticMarkup(createElement(I18nProvider, {
+    children: createElement(AnalyticsSummary, {
+      repos: [{ nameWithOwner: "a/x" }] as GhRepo[],
+      insights: [{ repo: "a/x", totalDownloads: 22, releaseRows: [{
+        id: 1, tag: "v/1", prerelease: true, published: Date.now() - 1000, total: 22,
+        assets: [{ id: 1, name: "app.zip", count: 22 }],
+      }] }] as RepoInsight[],
+      github: true, loading: false, failed: false, authError: false,
+      fetchedAt: "", generatedAt: "", open: () => {},
+    }),
+  }));
+  expect(html).toContain("Lifetime downloads for releases published in the last 30 days");
+  expect(html).toContain("https://github.com/a/x/releases/tag/v%2F1");
+  expect(html).toContain("app.zip · 22");
+  expect(html).toContain("Prerelease");
+});

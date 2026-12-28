@@ -101,11 +101,17 @@ export async function restApiPaginate<T = unknown>(path: string): Promise<RestRe
   }
   const all: T[] = [];
   let nextUrl: string | null = buildUrl(path);
+  const visited = new Set<string>();
   while (nextUrl) {
+    if (visited.has(nextUrl)) return { ok: false, error: "Repeated pagination link", status: 502 };
+    visited.add(nextUrl);
     const response: Response = await fetch(nextUrl, { headers: authHeaders(token) });
     const result = await readUpstreamJson<unknown>(SERVICE, response);
     if (!result.ok) return { ok: false, error: result.error, status: result.status };
     const page = result.data;
+    if (path.includes("/releases?") && !Array.isArray(page)) {
+      return { ok: false, error: "Invalid release page", status: 502 };
+    }
     if (page == null) {
       // Nothing to collect on this page.
     } else if (Array.isArray(page)) {

@@ -1,6 +1,12 @@
 import type { en } from "./en";
 
 export const ru: Record<keyof typeof en, string> = {
+  "downloads.scope": "Только файлы релизов GitHub, включая опубликованные предварительные версии. Исключены черновики, архивы исходников, пакеты и внешние скачивания.",
+  "downloads.window": "Скачивания за всё время для релизов, опубликованных за последние {days} дн.",
+  "downloads.empty": "Нет опубликованных релизов",
+  "downloads.files": "Нет файлов",
+  "downloads.pre": "Предварительная версия",
+  "downloads.partial": "Неполные данные",
   "analytics.stale": "Устаревшие данные",
   "analytics.unsupported": "Только GitHub",
   "analytics.lifetime": "За всё время",
