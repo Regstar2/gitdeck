@@ -1,0 +1,47 @@
+import { expect, it, vi } from "vitest";
+import { getRepoInsightsCached } from "../../src/server/repoInsights";
+import { ghApiJson, restApiPaginate } from "../../src/server/githubClient";
+
+vi.mock("../../src/server/githubClient", () => ({ ghApiJson: vi.fn(), restApiPaginate: vi.fn() }));
+vi.mock("../../src/server/securityAlerts", () => ({
+  fetchRepoSecuritySummary: async () => ({ totalOpen: 2, unavailable: false }),
+}));
+vi.mock("../../src/server/dashboardData", () => ({
+  getReposCached: async () => ({ ok: true, repos: [{ nameWithOwner: "a/b" }] }),
+  getIssuesCached: async () => ({ ok: true, issues: [] }),
+}));
+
+async function insight() {
+  const result = await getRepoInsightsCached(true);
+  if (!result.ok) throw new Error("Missing insights");
+  return result.insights[0];
+}
+
+it("preserves measured zeros and empty release history", async () => {
+  vi.mocked(ghApiJson).mockResolvedValueOnce({ ok: true, data: { count: 0, uniques: 0 } });
+  vi.mocked(restApiPaginate).mockResolvedValueOnce({ ok: true, data: [] });
+  expect(await insight()).toMatchObject({
+    viewsCount: 0, viewsUniques: 0, totalDownloads: 0, recentDownloads: 0, releaseCount: 0,
+  });
+});
+
+it("keeps downloads when traffic access is denied", async () => {
+  vi.mocked(ghApiJson).mockResolvedValueOnce({ ok: false, status: 403, error: "private details" });
+  vi.mocked(restApiPaginate).mockResolvedValueOnce({
+    ok: true, data: [{ published_at: new Date().toISOString(), assets: [{ download_count: 42 }] }],
+  });
+  const result = await insight();
+  expect(result).toMatchObject({
+    viewsCount: null, viewsUniques: null, viewsError: "denied", totalDownloads: 42, recentDownloads: 42, releaseCount: 1,
+  });
+  expect(JSON.stringify(result)).not.toContain("private details");
+});
+
+it("keeps traffic and security after a rejected release request", async () => {
+  vi.mocked(ghApiJson).mockResolvedValueOnce({ ok: true, data: { count: 350, uniques: 60 } });
+  vi.mocked(restApiPaginate).mockRejectedValueOnce(new Error("network"));
+  expect(await insight()).toMatchObject({
+    viewsCount: 350, viewsUniques: 60, securityAlertsCount: 2, releasesError: "failed",
+    totalDownloads: null, recentDownloads: null, releaseCount: null, opportunities: [],
+  });
+});

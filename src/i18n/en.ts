@@ -10,6 +10,8 @@ export const en = {
   "language.switchTo": "Switch language",
   "common.loading": "Loading",
   "common.loadingEllipsis": "Loading...",
+  "metrics.denied": "GitHub denied access",
+  "metrics.failed": "GitHub request failed. Try again.",
   "common.unavailable": "Unavailable",
   "common.availableOnOpen": "Available on open",
   "repoDetails.releases": "Releases",

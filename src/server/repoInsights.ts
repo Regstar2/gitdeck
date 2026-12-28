@@ -1,3 +1,4 @@
+import { metricRequest } from "./metricRequest";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { GhIssue, GhRepo, RepoInsight } from "../types/github";
 import { buildRepoInsight } from "../utils/insights";
@@ -15,17 +16,11 @@ interface ReleaseApi {
   assets?: ReleaseAssetApi[];
 }
 
-async function fetchReleases(repo: string) {
-  const result = await restApiPaginate<ReleaseApi>(`/repos/${repo}/releases?per_page=100`);
-  if (!result.ok) return { ok: false as const, error: result.error };
-  return { ok: true as const, data: result.data };
-}
-
 async function fetchInsightForRepo(repo: GhRepo, issues: GhIssue[]): Promise<RepoInsight> {
   const [views, releases, security] = await Promise.all([
-    ghApiJson(`/repos/${repo.nameWithOwner}/traffic/views`),
-    fetchReleases(repo.nameWithOwner),
-    fetchRepoSecuritySummary(repo.nameWithOwner),
+    metricRequest(ghApiJson(`/repos/${repo.nameWithOwner}/traffic/views`)),
+    metricRequest(restApiPaginate<ReleaseApi>(`/repos/${repo.nameWithOwner}/releases?per_page=100`)),
+    fetchRepoSecuritySummary(repo.nameWithOwner).catch(() => ({ totalOpen: 0, unavailable: true })),
   ]);
   const releaseList = releases.ok ? releases.data : [];
   const totalDownloads = releaseList.reduce((sum, release) => (
@@ -42,13 +37,15 @@ async function fetchInsightForRepo(repo: GhRepo, issues: GhIssue[]): Promise<Rep
   const viewData = views.ok ? (views.data as { count?: number; uniques?: number } | null) : null;
 
   return buildRepoInsight({
+    viewsError: views.ok ? null : views.error,
+    releasesError: releases.ok ? null : releases.error,
     repo,
     issues,
-    viewsCount: viewData?.count ?? 0,
-    viewsUniques: viewData?.uniques ?? 0,
-    releaseCount: releaseList.length,
-    totalDownloads,
-    recentDownloads,
+    viewsCount: viewData?.count ?? null,
+    viewsUniques: viewData?.uniques ?? null,
+    releaseCount: releases.ok ? releaseList.length : null,
+    totalDownloads: releases.ok ? totalDownloads : null,
+    recentDownloads: releases.ok ? recentDownloads : null,
     latestReleasePublishedAt,
     securityAlertsCount: security.totalOpen,
     securityAlertsUnavailable: security.unavailable,

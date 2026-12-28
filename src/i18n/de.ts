@@ -12,6 +12,8 @@ export const de: Partial<Record<keyof typeof en, string>> = {
   "language.switchTo": "Sprache wechseln",
   "common.loading": "Laden",
   "common.loadingEllipsis": "Laden...",
+  "metrics.denied": "GitHub hat den Zugriff verweigert",
+  "metrics.failed": "GitHub-Anfrage fehlgeschlagen. Erneut versuchen.",
   "common.unavailable": "Nicht verfügbar",
   "common.availableOnOpen": "Beim Öffnen verfügbar",
   "repoDetails.releases": "Releases",

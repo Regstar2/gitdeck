@@ -89,3 +89,15 @@ describe("insight utilities", () => {
     expect(risky.opportunities.some((item) => /without any formal releases/i.test(item))).toBe(true);
   });
 });
+
+it("does not penalize missing releases or infer poor conversion", () => {
+  const input = { repo, issues: [], now: Date.parse("2026-04-23") };
+  const unknown = buildRepoInsight(input);
+  const partial = buildRepoInsight({ ...input, viewsCount: 400 });
+  expect(unknown.viewsCount).toBeNull();
+  expect(partial.releaseCount).toBeNull();
+  expect(partial.totalDownloads).toBeNull();
+  expect(partial.healthScore).toBe(unknown.healthScore);
+  expect(partial.alerts).toEqual([]);
+  expect(partial.opportunities.join()).not.toMatch(/converting|without any formal/);
+});

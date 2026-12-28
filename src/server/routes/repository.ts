@@ -1,3 +1,4 @@
+import { metricRequest } from "../metricRequest";
 import type { RepoSecuritySummary } from "../../types/github";
 import { ghApiJson, gql, restApiPaginate, type RestResult } from "../githubClient";
 import { getLatestRepoDigest } from "../digests";
@@ -263,8 +264,8 @@ async function details(ctx: RouteContext): Promise<void> {
     only("overview", () => restApiPaginate(`/repos/${repo}/contributors?per_page=100&anon=1`), emptyResult([])),
     only("commits", () => ghApiJson(`/repos/${repo}/commits?per_page=20`), emptyResult([])),
     only("actions", () => ghApiJson(`/repos/${repo}/actions/runs?per_page=100`), emptyResult({ workflow_runs: [] })),
-    only("traffic", () => ghApiJson(`/repos/${repo}/traffic/views`), emptyResult(null)),
-    only("releases", () => restApiPaginate(`/repos/${repo}/releases?per_page=100`), emptyResult([])),
+    only("traffic", () => metricRequest(ghApiJson(`/repos/${repo}/traffic/views`)), { ok: true as const, data: null }),
+    only("releases", () => metricRequest(restApiPaginate(`/repos/${repo}/releases?per_page=100`)), { ok: true as const, data: [] }),
     only("overview", () => getLatestRepoDigest(repo), null),
     only<RepoSecuritySummary | null>("overview", () => fetchRepoSecuritySummary(repo), null),
     only("milestones", () => ghApiJson(`/repos/${repo}/milestones?state=open&per_page=100&sort=due_on&direction=asc`), emptyResult([])),
@@ -278,7 +279,7 @@ async function details(ctx: RouteContext): Promise<void> {
     languages: languages.ok ? languages.data : {},
     contributors: contributors.ok ? contributors.data : [],
     views: views.ok ? views.data : null,
-    releases: releases.ok ? normaliseReleases(releases.data as RestRelease[] | null) : [],
+    releases: releases.ok && section === "releases" ? normaliseReleases(releases.data as RestRelease[] | null) : null,
     security,
     digest: repoDigest,
     commits: commits.ok ? commits.data : [],
