@@ -1,6 +1,10 @@
 import type { en } from "./en";
 
 export const it: Record<keyof typeof en, string> = {
+  "reaction.title": "Reazioni",
+  "reaction.comments": "Commenti alla discussione",
+  "reaction.reviews": "Commenti di revisione",
+  "reaction.scope": "Reazioni attuali ai contenuti creati nel periodo. Fino a 200 elementi per fonte. Un trattino indica dati non disponibili.",
   "traffic.coverage": "Con dati / selezionati. Trattino = dati assenti. Utenti unici per repository in 14 giorni. Link a un massimo di 10 fonti e 10 percorsi.",
   "downloads.scope": "Solo file delle release GitHub, incluse le prerelease pubblicate. Esclusi bozze, archivi sorgente, pacchetti e download esterni.",
   "downloads.window": "Download totali delle release pubblicate negli ultimi {days} giorni",

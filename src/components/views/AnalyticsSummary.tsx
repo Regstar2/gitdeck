@@ -1,3 +1,4 @@
+import { ReactionDetails } from "./ReactionDetails";
 import { TrafficDetails } from "./TrafficDetails";
 import { DownloadDetails } from "./DownloadDetails";
 import { useEffect, useState } from "react";
@@ -72,6 +73,7 @@ export function AnalyticsSummary(props: {
         </table>
       </div>
     </details>}
+    {props.github && !props.loading && <ReactionDetails key={JSON.stringify(rows.map(r => r.nameWithOwner))} rows={rows} />}
     {props.github && !props.loading && <TrafficDetails rows={rows} insights={props.insights} generatedAt={props.generatedAt} />}
     {props.github && !props.loading && <DownloadDetails rows={rows} insights={props.insights} now={now} />}
   </>;

@@ -1,3 +1,6 @@
+import { collectReactions } from "../reactions";
+import { requireRepo } from "./shared";
+import { sendJson } from "../http";
 import type { AppRouter } from "../router";
 import { registerAccountRoutes } from "./accounts";
 import { registerAuthRoutes } from "./auth";
@@ -13,6 +16,17 @@ export function registerApiRoutes(router: AppRouter): void {
   registerDashboardRoutes(router);
   registerRepositoryRoutes(router);
   registerMentionRoutes(router);
+  router.get("/api/reactions", async ctx => {
+    const repo = requireRepo(ctx);
+    if (!repo) return;
+    const days = Number(ctx.url.searchParams.get("days"));
+    const end = Number(ctx.url.searchParams.get("end"));
+    if (![7, 30, 90].includes(days) || !Number.isSafeInteger(end) || end <= 0) {
+      return sendJson(ctx.res, 400, { ok: false, error: "Invalid period" });
+    }
+    const results = await collectReactions(repo, end - days * 86400000, end);
+    sendJson(ctx.res, 200, { ok: true, results });
+  });
   registerProjectRoutes(router);
   registerNotificationRoutes(router);
 }

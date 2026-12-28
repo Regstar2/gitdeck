@@ -1,6 +1,10 @@
 import type { en } from "./en";
 
 export const de: Partial<Record<keyof typeof en, string>> = {
+  "reaction.title": "Reaktionen",
+  "reaction.comments": "Diskussionskommentare",
+  "reaction.reviews": "Review-Kommentare",
+  "reaction.scope": "Aktuelle Reaktionen auf im Zeitraum erstellte Inhalte. Bis zu 200 Einträge pro Quelle. Strich bedeutet keine Daten.",
   "traffic.coverage": "Mit Daten / ausgewählt. Strich = keine Daten. Eindeutige Nutzer je Repository in 14 Tagen. Links zeigen bis zu 10 Quellen und 10 Pfade.",
   "downloads.scope": "Nur GitHub-Release-Dateien einschließlich veröffentlichter Vorabversionen. Ohne Entwürfe, Quellarchive, Pakete und externe Downloads.",
   "downloads.window": "Gesamtdownloads der in den letzten {days} Tagen veröffentlichten Versionen",
