@@ -1,3 +1,4 @@
+import { topicView } from "./utils/topics";
 import { groupPins, pinKey, pinScope, readPins, savePins } from "./utils/pins";
 import { OverviewView } from "./components/views/OverviewView";
 import { summarize } from "./utils/overview";
@@ -588,8 +589,18 @@ export function App() {
       }}>{pinned && "✓ "}{action}</button>;
   };
   const normalOrder = useMemo(() => sortRepos(filterRepos(repos, issues, repoFilters), issues, effectiveSort, insightsByRepo), [repos, issues, repoFilters, effectiveSort, insightsByRepo]);
-  const sortedRepos = useMemo(() => tab === "repos" || tab === "overview"
+  const orderedRepos = useMemo(() => tab === "repos" || tab === "overview"
     ? groupPins(normalOrder, pins, only) : normalOrder, [tab, normalOrder, pins, only]);
+  const [topics, setTopics] = useState(new Set<string>());
+  const [grouped, setGrouped] = useState(false);
+  useEffect(() => {
+    setTopics(new Set());
+    setGrouped(false);
+  }, [scope]);
+  const view = useMemo(() => topicView(orderedRepos, topics), [orderedRepos, topics]);
+  const sortedRepos = tab === "repos" ? view.rows : orderedRepos;
+  const topicLabel = (key: string) => key === ":empty" ? t("topics.empty")
+    : key === ":unknown" ? t("topics.unknown") : key;
   const overview = useMemo(() => tab === "overview" ? summarize(sortedRepos) : null, [tab, sortedRepos]);
   const filteredRepos = overview?.rows ?? sortedRepos;
   const filteredInsights = useMemo(
@@ -736,6 +747,7 @@ export function App() {
   }
 
   function resetFilters() {
+    if (tab === "repos") setTopics(new Set());
     if (tab === "repos" || tab === "overview" || tab === "milestones" || tab === "insights" || tab === "alerts" || tab === "digests") setRepoFilters(defaultRepoFilters());
     else if (tab === "prs") setPrFilters(defaultPrFilters());
     else setIssueFilters(defaultIssueFilters());
@@ -852,6 +864,26 @@ export function App() {
           issueFilters={issueFilters}
           prFilters={prFilters}
           repoFilters={repoFilters}
+          topicControls={tab === "repos" && (view.counts.length > 0) && (
+            <details open={topics.size > 0}>
+              <summary>{t("topics.any")} ({topics.size})</summary>
+              <label><input type="checkbox" checked={grouped}
+                onChange={event => setGrouped(event.target.checked)} /> {t("topics.group")}</label>
+              <div style={{ maxHeight: 240, overflowY: "auto" }}>
+                {view.counts.map(([key, count]) => (
+                  <label key={key} style={{ display: "block", overflowWrap: "anywhere" }}>
+                    <input type="checkbox" checked={topics.has(key)} onChange={() => {
+                      const next = new Set(topics);
+                      if (next.has(key)) next.delete(key);
+                      else next.add(key);
+                      setTopics(next);
+                      setRepoPage(1);
+                    }} /> {topicLabel(key)} ({count})
+                  </label>
+                ))}
+              </div>
+            </details>
+          )}
           milestonesEnabled={milestonesEnabled}
           issuesLoaded={issuesLoaded}
           issueFacets={issueFacets}
@@ -1020,6 +1052,7 @@ export function App() {
               </section>
               {repoToolbar}
               <RepoGrid
+                groupLabel={grouped ? topicLabel : undefined}
                 renderPin={renderPin}
                 repos={visibleRepos}
                 issues={issues}

@@ -3,6 +3,10 @@ import type { en } from "./en";
 export const zh: Partial<Record<keyof typeof en, string>> = {
   "pins.add": "置顶",
   "pins.remove": "取消置顶",
+  "topics.any": "主题（任一匹配）",
+  "topics.group": "按主题分组",
+  "topics.empty": "无主题",
+  "topics.unknown": "主题不可用",
   "pins.only": "仅显示置顶",
   "pins.empty": "暂无置顶仓库",
   "pins.temporary": "更改仅临时生效",

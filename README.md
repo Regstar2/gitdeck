@@ -1,5 +1,17 @@
 # Gitdeck
 
+### Repository topics
+
+In Repositories, expand Topics in the sidebar. Selecting several topics matches any of them.
+Counts reflect the other filters, including pinned-only mode, before topic selection.
+Optional grouping shows all topics of matching repositories on the current page.
+A repository can appear in several groups but counts once for totals, pagination and export.
+Changing accounts resets topic selection and grouping.
+
+GitHub returns up to 20 topics per repository in the existing list query. Missing,
+incomplete or unsupported metadata appears as Topics unavailable. No topics means
+the provider returned a complete empty list. This feature is read-only.
+
 > The initial scaffolding of this repository was produced in an AI-assisted session with [Claude Code](https://claude.com/claude-code). From here on, code is reviewed and maintained by humans, and contributions are welcome.
 
 <p align="center">

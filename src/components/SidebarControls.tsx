@@ -29,6 +29,7 @@ type IssueLikeFacets = {
 };
 
 interface SidebarControlsProps {
+  topicControls?: import("react").ReactNode;
   tab: Tab;
   search: string;
   issueFilters: IssueFilters;
@@ -167,6 +168,7 @@ function FilterSection({ title, activeCount, children, dataFor, open = false, on
 }
 
 export function SidebarControls({
+  topicControls,
   tab,
   search,
   issueFilters,
@@ -388,6 +390,7 @@ export function SidebarControls({
           <FilterSection title={t("sidebar.languages")} activeCount={repoFilters.languages.size} dataFor="repos-only" onClear={() => onRepoFiltersChange({ ...repoFilters, languages: new Set() })}>
             <CheckList entries={[...repoFacets.languages.entries()]} selected={repoFilters.languages} languageDot onToggle={(value) => onRepoFiltersChange({ ...repoFilters, languages: toggleSetValue(repoFilters.languages, value) })} />
           </FilterSection>
+          {topicControls}
           <FilterSection title={t("sidebar.visibility")} activeCount={repoFilters.visibility === "all" ? 0 : 1} dataFor="repos-only" open onClear={() => onRepoFiltersChange({ ...repoFilters, visibility: "all" })}>
             <div className="opt-group" role="group" aria-label={t("sidebar.visibility")}>
               {(["all", "public", "private"] as const).map((value) => (

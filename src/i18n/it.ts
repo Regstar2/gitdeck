@@ -3,6 +3,10 @@ import type { en } from "./en";
 export const it: Record<keyof typeof en, string> = {
   "pins.add": "Fissa",
   "pins.remove": "Rimuovi dai fissati",
+  "topics.any": "Argomenti (almeno uno)",
+  "topics.group": "Raggruppa per argomento",
+  "topics.empty": "Nessun argomento",
+  "topics.unknown": "Argomenti non disponibili",
   "pins.only": "Solo fissati",
   "pins.empty": "Nessun repository fissato",
   "pins.temporary": "Modifiche temporanee",

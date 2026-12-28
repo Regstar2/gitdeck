@@ -3,6 +3,10 @@ import type { en } from "./en";
 export const es: Partial<Record<keyof typeof en, string>> = {
   "pins.add": "Fijar",
   "pins.remove": "Desfijar",
+  "topics.any": "Temas (cualquiera)",
+  "topics.group": "Agrupar por tema",
+  "topics.empty": "Sin temas",
+  "topics.unknown": "Temas no disponibles",
   "pins.only": "Solo fijados",
   "pins.empty": "Sin repositorios fijados",
   "pins.temporary": "Cambios temporales",
