@@ -1,6 +1,17 @@
 import type { en } from "./en";
 
 export const zh: Partial<Record<keyof typeof en, string>> = {
+  "lb.board": "标签看板",
+  "lb.backlog": "待办",
+  "lb.ready": "就绪",
+  "lb.progress": "进行中",
+  "lb.review": "审核中",
+  "lb.other": "未分类",
+  "lb.coverage": "仅统计已加载且有权访问的议题，结果可能不完整。",
+  "lb.settings": "列标签",
+  "lb.priority": "每列输入一个完整标签，忽略大小写。优先选择最左侧匹配列。",
+  "lb.reset": "恢复默认值",
+  "lb.failed": "无法保存设置。",
   "pins.add": "置顶",
   "pins.remove": "取消置顶",
   "topics.any": "主题（任一匹配）",

@@ -1,6 +1,17 @@
 import type { en } from "./en";
 
 export const it: Record<keyof typeof en, string> = {
+  "lb.board": "Bacheca per etichette",
+  "lb.backlog": "Da pianificare",
+  "lb.ready": "Pronte",
+  "lb.progress": "In corso",
+  "lb.review": "In revisione",
+  "lb.other": "Senza categoria",
+  "lb.coverage": "Si contano solo le segnalazioni accessibili caricate. I dati possono essere incompleti.",
+  "lb.settings": "Etichette delle colonne",
+  "lb.priority": "Una etichetta esatta per colonna, ignorando le maiuscole. Prevale la prima corrispondenza.",
+  "lb.reset": "Ripristina",
+  "lb.failed": "Salvataggio non riuscito.",
   "pins.add": "Fissa",
   "pins.remove": "Rimuovi dai fissati",
   "topics.any": "Argomenti (almeno uno)",

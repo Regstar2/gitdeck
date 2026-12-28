@@ -1,3 +1,4 @@
+import { LabelBoard } from "./components/views/LabelBoard";
 import { topicView } from "./utils/topics";
 import { groupPins, pinKey, pinScope, readPins, savePins } from "./utils/pins";
 import { OverviewView } from "./components/views/OverviewView";
@@ -191,12 +192,6 @@ export function App() {
   const repoDetailTab = detailTabFromParams(searchParams);
   const routeMetricKind = metricKindFromParams(searchParams);
 
-  // Read cached filters once — shared across all filter/sort useState initializers below.
-  const [cachedFiltersOnMount] = useState(() => {
-    const raw = readFiltersCache();
-    return raw ? { hydrated: hydrateFilters(raw), sorts: raw.sorts } : null;
-  });
-
   const [authState, setAuthState] = useState<AuthState>("checking");
   const [authLogin, setAuthLogin] = useState<string | null>(null);
   const [authMode, setAuthMode] = useState<"device" | "gh-cli" | "token">("device");
@@ -228,12 +223,12 @@ export function App() {
   const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem("gitdeck.theme") as Theme) || "dark");
   const [textSize, setTextSize] = useState<TextSize>(() => (localStorage.getItem("gitdeck.textSize") as TextSize) || "normal");
   const [hideArchivedNoise, setHideArchivedNoise] = useState(() => localStorage.getItem("gitdeck.hideArchivedNoise") !== "0");
-  const [issueFilters, setIssueFilters] = useState<IssueFilters>(() => cachedFiltersOnMount?.hydrated.issueFilters ?? defaultIssueFilters());
-  const [prFilters, setPrFilters] = useState<PullRequestFilters>(() => cachedFiltersOnMount?.hydrated.prFilters ?? defaultPrFilters());
-  const [repoFilters, setRepoFilters] = useState<RepoFilters>(() => cachedFiltersOnMount?.hydrated.repoFilters ?? defaultRepoFilters());
-  const [issueSort, setIssueSort] = useState(() => cachedFiltersOnMount?.sorts?.issueSort || "updated_desc");
-  const [prSort, setPrSort] = useState(() => cachedFiltersOnMount?.sorts?.prSort || "updated_desc");
-  const [repoSort, setRepoSort] = useState(() => cachedFiltersOnMount?.sorts?.repoSort || "stars_desc");
+  const [issueFilters, setIssueFilters] = useState<IssueFilters>(() => defaultIssueFilters());
+  const [prFilters, setPrFilters] = useState<PullRequestFilters>(() => defaultPrFilters());
+  const [repoFilters, setRepoFilters] = useState<RepoFilters>(() => defaultRepoFilters());
+  const [issueSort, setIssueSort] = useState(() => "updated_desc");
+  const [prSort, setPrSort] = useState(() => "updated_desc");
+  const [repoSort, setRepoSort] = useState(() => "stars_desc");
   // Page numbers are intentionally NOT cached — they're ephemeral positions,
   // not preferences. After a refresh, page 1 is always the correct start.
   const [issuePage, setIssuePage] = useState(1);
@@ -376,7 +371,7 @@ export function App() {
     }
     invalidateCache();
     clearStatsCache();
-    clearFiltersCache();
+    clearFiltersCache(filterScope);
     setAuthState("anonymous");
     setAuthLogin(null);
     setRepoInsights([]);
@@ -519,10 +514,30 @@ export function App() {
     onMarkAllRead: () => void handleMarkAllRead(),
   };
 
-  // Persist sidebar filters and sort order to localStorage
+  const filterScope = accountsLoading ? "" : activeAccount
+    ? JSON.stringify([activeAccount.providerKind, activeAccount.id])
+    : authLogin ? JSON.stringify(["github", authLogin]) : "";
+  const [loadedScope, setLoadedScope] = useState("");
+  const [labelBoard, setLabelBoard] = useState(false);
+
   useEffect(() => {
-    writeFiltersCache(repoFilters, issueFilters, prFilters, { issueSort, prSort, repoSort });
-  }, [repoFilters, issueFilters, prFilters, issueSort, prSort, repoSort]);
+    const cached = filterScope ? readFiltersCache(filterScope) : null;
+    const filters = cached && hydrateFilters(cached);
+    setRepoFilters(filters?.repoFilters ?? defaultRepoFilters());
+    setIssueFilters(filters?.issueFilters ?? defaultIssueFilters());
+    setPrFilters(filters?.prFilters ?? defaultPrFilters());
+    setIssueSort(cached?.sorts?.issueSort || "updated_desc");
+    setPrSort(cached?.sorts?.prSort || "updated_desc");
+    setRepoSort(cached?.sorts?.repoSort || "stars_desc");
+    setIssuePage(1);
+    setLoadedScope(filterScope);
+  }, [filterScope]);
+
+  useEffect(() => {
+    if (filterScope && filterScope === loadedScope) {
+      writeFiltersCache(repoFilters, issueFilters, prFilters, { issueSort, prSort, repoSort }, filterScope);
+    }
+  }, [filterScope, loadedScope, repoFilters, issueFilters, prFilters, issueSort, prSort, repoSort]);
 
   const userLogin = userLoginValue;
   const archivedRepoNames = useMemo(
@@ -558,9 +573,14 @@ export function App() {
   const insightsByRepo = useMemo(() => new Map(repoInsights.map((insight) => [insight.repo, insight])), [repoInsights]);
   const milestonesEnabled = activeAccount?.providerKind === "github";
   const filteredIssues = useMemo(() => {
-    const filters = milestonesEnabled ? issueFilters : { ...issueFilters, milestone: undefined };
+    const filters = { ...issueFilters };
+    if (!milestonesEnabled) filters.milestone = undefined;
+    if (!boardFilterAvailable) {
+      filters.boards = new Set();
+      filters.excludedBoards = new Set();
+    }
     return sortIssues(filterIssues(nonArchivedIssues, filters, userLogin), issueSort);
-  }, [nonArchivedIssues, issueFilters, issueSort, userLogin, milestonesEnabled]);
+  }, [nonArchivedIssues, issueFilters, issueSort, userLogin, milestonesEnabled, boardFilterAvailable]);
   const filteredPullRequests = useMemo(() => sortPullRequests(filterPullRequests(nonArchivedPullRequests, prFilters, userLogin), prSort), [nonArchivedPullRequests, prFilters, prSort, userLogin]);
   const effectiveSort = tab === "overview" && repoSort.startsWith("health_") ? "pushed_desc" : repoSort;
   const scope = activeAccount && !accountsLoading ? pinScope(activeAccount) : "";
@@ -751,7 +771,7 @@ export function App() {
     if (tab === "repos" || tab === "overview" || tab === "milestones" || tab === "insights" || tab === "alerts" || tab === "digests") setRepoFilters(defaultRepoFilters());
     else if (tab === "prs") setPrFilters(defaultPrFilters());
     else setIssueFilters(defaultIssueFilters());
-    clearFiltersCache();
+    clearFiltersCache(filterScope);
   }
 
   function navigateTab(nextTab: Tab) {
@@ -942,8 +962,9 @@ export function App() {
                 <div className="stat"><div className="k">{t("stats.stale30")}</div><div className="v">{countText(filteredIssues.filter((issue) => Date.now() - new Date(issue.updatedAt).getTime() > 30 * 86_400_000).length, issuesLoaded)}</div><div className="sub">{t("stats.noRecentActivity")}</div></div>
               </section>
               <div className="toolbar">
-                <span className="count-chip"><strong>{countText(visibleIssues.length, issuesLoaded)}</strong> {t("common.of")} <span>{countText(filteredIssues.length, issuesLoaded)}</span> {t("common.shown")}</span>
+                <span className="count-chip"><strong>{countText(labelBoard ? filteredIssues.length : visibleIssues.length, issuesLoaded)}</strong> {t("common.of")} <span>{countText(filteredIssues.length, issuesLoaded)}</span> {t("common.shown")}</span>
                 <div className="spacer" />
+                <button className="btn ghost" aria-pressed={labelBoard} onClick={() => setLabelBoard(!labelBoard)}>{t("lb.board")}</button>
                 <label htmlFor="issue-sort">{t("common.sort")}</label>
                 <select id="issue-sort" className="sort" value={issueSort} onChange={(event) => setIssueSort(event.target.value)}>
                   <option value="updated_desc">{t("sort.recentlyUpdated")}</option>
@@ -956,8 +977,16 @@ export function App() {
                 </select>
                 <button className="btn ghost" onClick={() => downloadJson("issues.json", filteredIssues)}><ExportIcon /> {t("common.export")}</button>
               </div>
-              <IssueList issues={visibleIssues} />
-              <Pagination totalItems={filteredIssues.length} page={issuePageSafe} pageSize={issuePageSize} onPageChange={setIssuePage} onPageSizeChange={(size) => { setIssuePageSize(size); setIssuePage(1); }} />
+              {labelBoard ? (
+                !filterScope || filterScope !== loadedScope || !issuesLoaded
+                  ? (!error && <p>{t("common.loading")}</p>)
+                  : <LabelBoard key={filterScope} scope={filterScope} issues={filteredIssues} />
+              ) : (
+                <>
+                  <IssueList issues={visibleIssues} />
+                  <Pagination totalItems={filteredIssues.length} page={issuePageSafe} pageSize={issuePageSize} onPageChange={setIssuePage} onPageSizeChange={(size) => { setIssuePageSize(size); setIssuePage(1); }} />
+                </>
+              )}
             </div>
           ) : null}
 

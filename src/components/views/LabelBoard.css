@@ -1,0 +1,15 @@
+.lb-settings, .lb-columns {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.lb-settings { flex-wrap: wrap; align-items: end; }
+.lb-settings input { display: block; }
+.lb-columns { overflow-x: auto; padding-bottom: 12px; }
+.lb-columns section { flex: 1 0 min(340px, 90%); min-width: 0; }
+.lb-columns .data-row-top, .lb-columns .data-row-meta { flex-wrap: wrap; }
+.lb-columns .data-row-title, .lb-columns .data-row-repo {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}

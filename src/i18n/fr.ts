@@ -1,6 +1,17 @@
 import type { en } from "./en";
 
 export const fr: Partial<Record<keyof typeof en, string>> = {
+  "lb.board": "Tableau par étiquette",
+  "lb.backlog": "À planifier",
+  "lb.ready": "Prêt",
+  "lb.progress": "En cours",
+  "lb.review": "En revue",
+  "lb.other": "Non classé",
+  "lb.coverage": "Seuls les tickets accessibles chargés sont comptés. Résultats potentiellement incomplets.",
+  "lb.settings": "Étiquettes des colonnes",
+  "lb.priority": "Une étiquette exacte par colonne, sans distinction de casse. La première correspondance prévaut.",
+  "lb.reset": "Réinitialiser",
+  "lb.failed": "Échec de l’enregistrement.",
   "pins.add": "Épingler",
   "pins.remove": "Désépingler",
   "topics.any": "Thèmes (au moins un)",
