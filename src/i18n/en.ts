@@ -1,4 +1,11 @@
 export const en = {
+  "activity.title": "Development activity",
+  "activity.commits": "Default branch commits",
+  "activity.issues": "Issues opened",
+  "activity.prs": "PRs opened",
+  "activity.merged": "Merged",
+  "activity.closed": "Closed without merge",
+  "activity.info": "Commits by committer date. Issues and PRs by creation date, PR outcomes by merge or closure date.",
   "reaction.title": "Reactions",
   "reaction.comments": "Discussion comments",
   "reaction.reviews": "Review comments",

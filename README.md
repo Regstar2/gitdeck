@@ -1,5 +1,20 @@
 # Gitdeck
 
+### Development activity
+
+Expand Development activity for the filtered GitHub repositories or choose one.
+The last 7, 30 or 90 UTC days include today. Each default branch counts a SHA
+once by committer date. The same SHA in two repositories counts twice.
+Issues and PRs open on creation. Only currently closed issues count by latest
+closure. Reopened items lose their closure count. Merged PRs use the merge
+date, other closed PRs use the closure date, independently of creation.
+
+The daily table and totals sum available sources only. A dash means unavailable.
+Each repository uses up to ten pages of 100 commits and ten pages of issues
+and PRs updated since the start, without Search. A full tenth page, failure
+or missing branch excludes the affected source. Rate limits stop further loads.
+Complete results are cached in memory per account and range for five minutes.
+
 ### GitHub reactions
 
 Expand Reactions to load the first ten filtered repositories or select one.

@@ -1,6 +1,13 @@
 import type { en } from "./en";
 
 export const de: Partial<Record<keyof typeof en, string>> = {
+  "activity.title": "Entwicklungsaktivität",
+  "activity.commits": "Commits im Standardbranch",
+  "activity.issues": "Neue Issues",
+  "activity.prs": "Neue PRs",
+  "activity.merged": "Zusammengeführt",
+  "activity.closed": "Ohne Merge geschlossen",
+  "activity.info": "Commits nach Committer-Datum. Issues und PRs nach Erstellung, PR-Ergebnisse nach Merge oder Schließung.",
   "reaction.title": "Reaktionen",
   "reaction.comments": "Diskussionskommentare",
   "reaction.reviews": "Review-Kommentare",

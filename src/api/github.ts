@@ -345,3 +345,8 @@ export function moveProjectItem(payload: {
     body: JSON.stringify(payload),
   });
 }
+
+export function fetchActivity(repo: string, days: number, end: string, signal: AbortSignal) {
+  const query = new URLSearchParams({ repo, days: String(days), end });
+  return readJson<{ data: import("../utils/activity").Activity }>(`/api/activity?${query}`, { signal });
+}
