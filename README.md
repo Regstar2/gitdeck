@@ -1,5 +1,21 @@
 # Gitdeck
 
+### GitHub reactions
+
+Expand Reactions to load the first ten filtered repositories or select one.
+Totals use current reaction summaries for content created in the last 7, 30 or
+90 rolling days, including the start and excluding the instant loading began.
+Reaction dates are unknown. Partial totals include only measured values.
+
+The REST issues list includes PRs, classified by pull_request. Conversation
+comments on both use issues/comments. Inline review comments use pulls/comments.
+Releases exclude drafts and use creation time, not publication time. These four
+lists expose reactions.total_count and eight counters. Review bodies and
+Discussions are outside this view. No reactor lists are requested.
+Each list is capped at two pages of 100, shared by issues and PRs for bodies.
+A full second page, failed request or missing summary marks partial coverage.
+A dash means no measurement. List links open GitHub without the date filter.
+
 ### Repository audience
 
 GitHub totals cover the filtered repositories. Watchers are notification subscribers

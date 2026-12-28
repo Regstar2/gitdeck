@@ -272,6 +272,11 @@ export function fetchDependents(repo: string): Promise<{ ok: true; items: Depend
   return readJson(`/api/mentions/dependents?${query.toString()}`);
 }
 
+export function fetchReactions(repo: string, days: number, end: number, signal: AbortSignal) {
+  const query = new URLSearchParams({ repo, days: String(days), end: String(end) });
+  return readJson<{ results: import("../utils/reactions").Result[] }>(`/api/reactions?${query}`, { signal });
+}
+
 export function fetchRepoTraffic(repo: string): Promise<RepoTrafficDetails> {
   const query = new URLSearchParams({ repo });
   return readJson(`/api/mentions/referrers?${query.toString()}`);

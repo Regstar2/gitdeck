@@ -1,6 +1,10 @@
 import type { en } from "./en";
 
 export const fr: Partial<Record<keyof typeof en, string>> = {
+  "reaction.title": "Réactions",
+  "reaction.comments": "Commentaires de discussion",
+  "reaction.reviews": "Commentaires de revue",
+  "reaction.scope": "Réactions actuelles aux contenus créés sur la période. Jusqu’à 200 éléments par source. Un tiret indique des données indisponibles.",
   "traffic.coverage": "Avec données / sélectionnés. Tiret = données absentes. Utilisateurs uniques par dépôt sur 14 jours. Liens vers 10 sources et 10 pages maximum.",
   "downloads.scope": "Fichiers des versions GitHub, préversions publiées incluses. Hors brouillons, archives sources, paquets et téléchargements externes.",
   "downloads.window": "Téléchargements cumulés des versions publiées ces {days} derniers jours",

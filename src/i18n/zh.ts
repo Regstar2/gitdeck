@@ -1,6 +1,10 @@
 import type { en } from "./en";
 
 export const zh: Partial<Record<keyof typeof en, string>> = {
+  "reaction.title": "反应",
+  "reaction.comments": "讨论评论",
+  "reaction.reviews": "代码审查评论",
+  "reaction.scope": "所选时段内创建的内容目前收到的反应。每个来源最多 200 条。破折号表示数据不可用。",
   "traffic.coverage": "有数据的仓库数 / 已选仓库数。横线表示缺少数据。每个仓库单独统计 14 天内的独立用户。链接最多显示 10 个来源和 10 个路径。",
   "downloads.scope": "仅统计 GitHub 发布附件，包含已发布的预发布版本，不含草稿、源码压缩包、软件包和外部下载。",
   "downloads.window": "最近 {days} 天发布的版本的累计下载量",

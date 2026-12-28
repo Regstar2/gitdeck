@@ -1,4 +1,8 @@
 export const en = {
+  "reaction.title": "Reactions",
+  "reaction.comments": "Discussion comments",
+  "reaction.reviews": "Review comments",
+  "reaction.scope": "Current reactions on content created in the selected period. Up to 200 items per source. A dash means unavailable.",
   "traffic.coverage": "Reporting repositories / selected. A dash means no data. Unique counts apply to each repository over 14 days. Traffic links show up to 10 referrers and 10 paths.",
   "downloads.scope": "GitHub release assets only. Includes published prereleases. Excludes drafts, source archives, packages and external downloads.",
   "downloads.window": "Lifetime downloads for releases published in the last {days} days",
