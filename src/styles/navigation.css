@@ -582,3 +582,8 @@
       gap: 5px;
     }
   }
+
+  @media (max-width: 640px) {
+    html:lang(ru) .tabs { overflow-x: auto; }
+    html:lang(ru) .tab, html:lang(ru) .toolbar .btn { min-width: max-content; }
+  }

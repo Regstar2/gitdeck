@@ -1,3 +1,4 @@
+import { notificationEnding } from "../i18n/ru";
 import { translations, type TranslationKey } from "../i18n/translations";
 
 export type Language = keyof typeof translations;
@@ -45,6 +46,9 @@ export function persistLanguage(storage: Pick<Storage, "setItem"> | undefined, l
 export function translate(language: Language, key: TranslationKey, replacements: Replacements = {}): string {
   const locale = translations[language] as Partial<Record<TranslationKey, string>>;
   const template = locale[key] ?? translations[DEFAULT_LANGUAGE][key] ?? key;
+  if (language === "ru" && key === "confirm.markAllRead" && typeof replacements.count === "number") {
+    replacements = { ...replacements, plural: notificationEnding(replacements.count) };
+  }
   return template.replace(/\{(\w+)\}/g, (match, token) => (
     Object.prototype.hasOwnProperty.call(replacements, token) ? String(replacements[token]) : match
   ));

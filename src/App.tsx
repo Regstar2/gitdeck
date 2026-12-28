@@ -168,7 +168,7 @@ function downloadJson(filename: string, rows: unknown[]) {
 type AuthState = "checking" | "anonymous" | "authenticated";
 
 export function App() {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
   const countText = (value: number, ready: boolean) => ready ? formatNumber(value) : t("common.loading");
   const projectsEnabled = useCapability("projects");
   const starsEnabled = useCapability("stargazerHistory");
@@ -675,7 +675,7 @@ export function App() {
     ...(totalSecurityAlerts > 0 ? [t("summary.securityAlerts", { count: totalSecurityAlerts })] : []),
     ...(loading ? [t("summary.loading")] : []),
   ].join(" · ");
-  const lastUpdated = fetchedAt ? t("common.updatedAt", { time: new Date(fetchedAt).toLocaleTimeString() }) : "";
+  const lastUpdated = fetchedAt ? t("common.updatedAt", { time: new Date(fetchedAt).toLocaleTimeString(language === "ru" ? language : undefined) }) : "";
 
   function setSearch(value: string) {
     if (tab === "inbox") {

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { fetchForks, fetchStargazers } from "../../api/github";
 import type { ForkNode, StargazerNode } from "../../types/github";
-import { formatExactNumber, formatNumber, formatRelativeTime } from "../../utils/format";
+import { formatExactNumber, formatNumber, formatRelativeTime, browserLocale } from "../../utils/format";
 import { CloseIcon, ForkIcon, StarIcon } from "../common/Icons";
 import { useI18n } from "../../i18n/I18nProvider";
 
@@ -95,7 +95,7 @@ export function RepositoryMetricModal({ kind, repo, totalCount, onClose }: Repos
             <div className="sg-row" key={`${edge.node.login}-${edge.starredAt}`}>
               <img src={edge.node.avatarUrl} alt="" />
               <a className="login" href={edge.node.url} target="_blank" rel="noreferrer">{edge.node.login}</a>
-              <span className="when" title={new Date(edge.starredAt).toLocaleString()}>{formatRelativeTime(edge.starredAt)}</span>
+              <span className="when" title={new Date(edge.starredAt).toLocaleString(browserLocale())}>{formatRelativeTime(edge.starredAt)}</span>
             </div>
           ))}
           {!error && kind === "forks" && forks.map((fork) => (

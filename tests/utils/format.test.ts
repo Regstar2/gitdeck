@@ -1,7 +1,19 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { formatBytes, formatExactNumber, formatNumber, formatReadableDate, formatRelativeTime } from "../../src/utils/format";
 
 describe("format utilities", () => {
+  it("formats dates, relative time and numbers in Russian", () => {
+    vi.stubGlobal("document", { documentElement: { lang: "ru" } });
+    try {
+      expect(formatRelativeTime("2026-04-20", Date.parse("2026-04-22"))).toBe("2 дня назад");
+      expect(formatReadableDate("2026-04-22")).toContain("22 апр");
+      expect(formatNumber(1500)).toContain("1,5");
+      expect(formatExactNumber(12345.6)).toBe(new Intl.NumberFormat("ru").format(12345.6));
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it("formats relative time using the provided clock", () => {
     const now = new Date("2026-04-22T12:00:00.000Z").getTime();
 

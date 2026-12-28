@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import type { GhRepo } from "../../types/github";
 import { getLabelCssVars } from "../../utils/colors";
-import { formatNumber, formatRelativeTime } from "../../utils/format";
+import { formatNumber, formatRelativeTime, browserLocale } from "../../utils/format";
 import { searchInboxItems, type InboxItem } from "../../utils/inbox";
 import { clampPage } from "../../utils/pagination";
 import { Avatar } from "../common/Avatar";
@@ -219,8 +219,8 @@ function TriageProperties({ item }: { item: InboxItem | undefined }) {
           <PropertyRow label={t("triage.repository")}>{item.repository.nameWithOwner}</PropertyRow>
           <PropertyRow label={t("triage.author")}>{item.author?.login || t("triage.unknown")}</PropertyRow>
           <PropertyRow label={t("triage.assignees")}>{item.assignees.length ? item.assignees.map((assignee) => assignee.login).join(", ") : t("common.none")}</PropertyRow>
-          <PropertyRow label={t("triage.created")}>{new Date(item.createdAt).toLocaleDateString()}</PropertyRow>
-          <PropertyRow label={t("triage.updated")}>{new Date(item.updatedAt).toLocaleDateString()}</PropertyRow>
+          <PropertyRow label={t("triage.created")}>{new Date(item.createdAt).toLocaleDateString(browserLocale())}</PropertyRow>
+          <PropertyRow label={t("triage.updated")}>{new Date(item.updatedAt).toLocaleDateString(browserLocale())}</PropertyRow>
           {item.branch ? <PropertyRow label={t("triage.branch")}>{item.branch.head} {"->"} {item.branch.base}</PropertyRow> : null}
           {item.headCheck ? <PropertyRow label={t("checks.pipeline")}><PullRequestCheckBadge check={item.headCheck} /></PropertyRow> : null}
           <div className="inbox-property-block">

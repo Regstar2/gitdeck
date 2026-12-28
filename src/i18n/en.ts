@@ -7,6 +7,7 @@ export const en = {
   "language.es": "Español",
   "language.de": "Deutsch",
   "language.zh": "中文",
+  "language.ru": "Русский",
   "language.switchTo": "Switch language",
   "common.loading": "Loading",
   "common.loadingEllipsis": "Loading...",
