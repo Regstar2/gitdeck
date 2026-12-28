@@ -1,3 +1,4 @@
+import { ClosedIssuesView } from "./ClosedIssuesView";
 import { useEffect, useState, type ReactNode } from "react";
 import { fetchCIHealth } from "../../api/github";
 import { useI18n } from "../../i18n/I18nProvider";
@@ -58,8 +59,10 @@ export function OverviewView({ account, summary, visible, refresh, children, ope
       </div>)}
     </section>
     {children}
+    {visible.length > 0 && !enabled && <button className="btn ghost" onClick={() => setEnabled(true)}>{t("overview.load")}</button>}
+    <ClosedIssuesView account={account} refresh={refresh} names={summary.rows.map(repo => repo.nameWithOwner)}
+      visible={visible.map(repo => repo.nameWithOwner)} />
     {!visible.length ? <p>{t("overview.empty")}</p> : <>
-      {!enabled && <button className="btn ghost" onClick={() => setEnabled(true)}>{t("overview.load")}</button>}
       <div style={{ overflowX: "auto" }}>
         <table style={{ width: "100%", textAlign: "left", borderSpacing: "10px 6px" }}>
           <thead><tr>

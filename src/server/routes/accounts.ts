@@ -1,3 +1,4 @@
+import { invalidateClosedIssues } from "../closedIssues";
 import { invalidateMilestones } from "../milestones";
 import { buildGitLabInstanceConfig } from "../../utils/gitlab";
 import {
@@ -44,6 +45,7 @@ function invalidateAccountCaches(): void {
   invalidateNotificationsCache();
   invalidateCIHealthCache();
   invalidateMilestones();
+  invalidateClosedIssues();
   invalidateReceivedStarsCache();
 }
 
