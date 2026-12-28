@@ -1,6 +1,7 @@
 import type { en } from "./en";
 
 export const es: Partial<Record<keyof typeof en, string>> = {
+  "traffic.coverage": "Con datos / seleccionados. Guion = sin datos. Usuarios únicos por repositorio en 14 días. Enlaces a 10 fuentes y 10 rutas como máximo.",
   "downloads.scope": "Solo archivos de versiones de GitHub, incluidas las preliminares publicadas. Se excluyen borradores, archivos fuente, paquetes y descargas externas.",
   "downloads.window": "Descargas acumuladas de versiones publicadas en los últimos {days} días",
   "downloads.empty": "Sin versiones publicadas",

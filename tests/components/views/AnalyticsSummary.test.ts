@@ -36,3 +36,17 @@ it("renders cumulative publication cohorts and links to individual releases", ()
   expect(html).toContain("app.zip · 22");
   expect(html).toContain("Prerelease");
 });
+
+it("renders daily coverage and repository traffic links", () => {
+  const html = renderToStaticMarkup(createElement(I18nProvider, {
+    children: createElement(AnalyticsSummary, {
+      repos: [{ nameWithOwner: "a/x" }] as GhRepo[],
+      insights: [{ repo: "a/x", viewsCount: 30, clonesCount: 0 }] as RepoInsight[],
+      github: true, loading: false, failed: false, authError: false,
+      fetchedAt: "", generatedAt: "2026-12-28T00:00:00Z", open: () => {},
+    }),
+  }));
+  expect(html).toContain("https://github.com/a/x/graphs/traffic");
+  expect(html).toContain("2026-12-15");
+  expect(html).toContain("Clones (last 14 days) 0");
+});

@@ -1,7 +1,7 @@
 import { getActive } from "./accountStore";
 import { metricRequest } from "./metricRequest";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { GhIssue, GhRepo, RepoInsight } from "../types/github";
+import type { GhIssue, GhRepo, RepoInsight, TrafficPoint } from "../types/github";
 import { buildRepoInsight } from "../utils/insights";
 import { fetchRepoSecuritySummary } from "./securityAlerts";
 import { getIssuesCached, getReposCached } from "./dashboardData";
@@ -10,11 +10,12 @@ import { sendJsonCacheable } from "./http";
 
 import { downloads, windowTotal, type ReleaseInput } from "../utils/downloads";
 
-async function fetchInsightForRepo(repo: GhRepo, issues: GhIssue[]): Promise<RepoInsight> {
-  const [views, releases, security] = await Promise.all([
+async function fetchInsightForRepo(repo: GhRepo, issues: GhIssue[], includeClones: boolean): Promise<RepoInsight> {
+  const [views, releases, security, clones] = await Promise.all([
     metricRequest(ghApiJson(`/repos/${repo.nameWithOwner}/traffic/views`)),
     metricRequest(restApiPaginate<ReleaseInput>(`/repos/${repo.nameWithOwner}/releases?per_page=100`)),
     fetchRepoSecuritySummary(repo.nameWithOwner).catch(() => ({ totalOpen: 0, unavailable: true })),
+    includeClones ? metricRequest(ghApiJson(`/repos/${repo.nameWithOwner}/traffic/clones`)) : null,
   ]);
   const stats = releases.ok ? downloads(releases.data) : null;
   const totalDownloads = stats?.total ?? null;
@@ -22,7 +23,7 @@ async function fetchInsightForRepo(repo: GhRepo, issues: GhIssue[]): Promise<Rep
   const latestReleasePublishedAt = stats?.releases.length
     ? new Date(stats.releases[0].published).toISOString() : null;
 
-  const viewData = views.ok ? (views.data as { count?: number; uniques?: number } | null) : null;
+  const viewData = views.ok ? (views.data as { count?: number; uniques?: number; views?: TrafficPoint[] } | null) : null;
 
   const insight = buildRepoInsight({
     viewsError: views.ok ? null : views.error,
@@ -38,7 +39,14 @@ async function fetchInsightForRepo(repo: GhRepo, issues: GhIssue[]): Promise<Rep
     securityAlertsCount: security.totalOpen,
     securityAlertsUnavailable: security.unavailable,
   });
-  return { ...insight, releaseRows: stats?.releases };
+  const cloneData = clones?.ok
+    ? clones.data as { count?: number; uniques?: number; clones?: TrafficPoint[] } | null : null;
+  return {
+    ...insight, releaseRows: stats?.releases,
+    viewDays: viewData?.views, cloneDays: cloneData?.clones,
+    clonesCount: cloneData?.count ?? null, clonesUniques: cloneData?.uniques ?? null,
+    clonesError: clones && !clones.ok ? clones.error : null,
+  };
 }
 
 async function mapWithConcurrency<T, R>(items: T[], concurrency: number, worker: (item: T) => Promise<R>): Promise<R[]> {
@@ -73,7 +81,7 @@ async function buildRepoInsights(forceFresh: boolean, requestedRepos?: Set<strin
   if (!issues.ok) return issues;
 
   const activeRepos = repos.repos.filter((repo) => !repo.isArchived && (!requestedRepos || requestedRepos.has(repo.nameWithOwner)));
-  const insights = await mapWithConcurrency(activeRepos, 6, async (repo) => fetchInsightForRepo(repo, issues.issues));
+  const insights = await mapWithConcurrency(activeRepos, 6, async (repo) => fetchInsightForRepo(repo, issues.issues, !requestedRepos));
   return {
     ok: true as const,
     generatedAt: new Date().toISOString(),

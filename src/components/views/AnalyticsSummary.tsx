@@ -1,3 +1,4 @@
+import { TrafficDetails } from "./TrafficDetails";
 import { DownloadDetails } from "./DownloadDetails";
 import { useEffect, useState } from "react";
 import { useI18n } from "../../i18n/I18nProvider";
@@ -46,6 +47,7 @@ export function AnalyticsSummary(props: {
         </div>;
       })}
     </section>
+    {props.github && !props.loading && <TrafficDetails rows={rows} insights={props.insights} generatedAt={props.generatedAt} />}
     {props.github && !props.loading && <DownloadDetails rows={rows} insights={props.insights} now={now} />}
   </>;
 }
