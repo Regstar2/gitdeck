@@ -1,3 +1,4 @@
+import { AnalyticsSummary } from "./components/views/AnalyticsSummary";
 import { LabelBoard } from "./components/views/LabelBoard";
 import { topicView } from "./utils/topics";
 import { groupPins, pinKey, pinScope, readPins, savePins } from "./utils/pins";
@@ -200,6 +201,8 @@ export function App() {
   const [dailyDigests, setDailyDigests] = useState<DailyDigestEntry[]>([]);
   const [digestPeriod, setDigestPeriod] = useState<DigestPeriod>(() => (localStorage.getItem("gitdeck.digestPeriod") as DigestPeriod) || "day");
   const [ciHealth, setCiHealth] = useState<RepoCIHealth[]>([]);
+  const [generatedAt, setGeneratedAt] = useState("");
+  const [insightAuth, setInsightAuth] = useState(false);
   const [insightsFailed, setInsightsFailed] = useState(false);
   const [insightsLoaded, setInsightsLoaded] = useState(false);
   const [ciLoaded, setCiLoaded] = useState(false);
@@ -243,6 +246,7 @@ export function App() {
   }, []);
   const handleBaseAccountChange = useCallback(() => {
     setRepoInsights([]);
+    setGeneratedAt("");
     setDailyDigests([]);
     setCiHealth([]);
     setReceivedStars(null);
@@ -270,7 +274,7 @@ export function App() {
   } = useDashboardData({
     authenticated: authState === "authenticated",
     accountsLoading,
-    accountKey: activeAccountId ?? authLogin,
+    accountKey: activeAccount ? JSON.stringify([activeAccount.providerKind, activeAccount.id]) : authLogin,
     tab,
     routeRepoName,
     repositoryDetail: repoDetailTab,
@@ -375,6 +379,7 @@ export function App() {
     setAuthState("anonymous");
     setAuthLogin(null);
     setRepoInsights([]);
+    setGeneratedAt("");
     setDailyDigests([]);
     setCiHealth([]);
     setReceivedStars(null);
@@ -609,7 +614,7 @@ export function App() {
       }}>{pinned && "✓ "}{action}</button>;
   };
   const normalOrder = useMemo(() => sortRepos(filterRepos(repos, issues, repoFilters), issues, effectiveSort, insightsByRepo), [repos, issues, repoFilters, effectiveSort, insightsByRepo]);
-  const orderedRepos = useMemo(() => tab === "repos" || tab === "overview"
+  const orderedRepos = useMemo(() => tab === "repos" || tab === "overview" || tab === "insights"
     ? groupPins(normalOrder, pins, only) : normalOrder, [tab, normalOrder, pins, only]);
   const [topics, setTopics] = useState(new Set<string>());
   const [grouped, setGrouped] = useState(false);
@@ -618,17 +623,16 @@ export function App() {
     setGrouped(false);
   }, [scope]);
   const view = useMemo(() => topicView(orderedRepos, topics), [orderedRepos, topics]);
-  const sortedRepos = tab === "repos" ? view.rows : orderedRepos;
+  const sortedRepos = tab === "repos" || tab === "insights" ? view.rows : orderedRepos;
   const topicLabel = (key: string) => key === ":empty" ? t("topics.empty")
     : key === ":unknown" ? t("topics.unknown") : key;
   const overview = useMemo(() => tab === "overview" ? summarize(sortedRepos) : null, [tab, sortedRepos]);
   const filteredRepos = overview?.rows ?? sortedRepos;
+  const scopedInsights = useMemo(() => filteredRepos.flatMap(r => insightsByRepo.get(r.nameWithOwner) ?? []),
+    [filteredRepos, insightsByRepo]);
   const filteredInsights = useMemo(
-    () => filteredRepos
-      .map((repo) => insightsByRepo.get(repo.nameWithOwner))
-      .filter((value): value is RepoInsight => Boolean(value))
-      .filter((insight) => insight.alerts.length || insight.opportunities.length || insight.correlations.length),
-    [filteredRepos, insightsByRepo]
+    () => scopedInsights.filter((insight) => insight.alerts.length || insight.opportunities.length || insight.correlations.length),
+    [scopedInsights]
   );
   const securityInsights = useMemo(
     () => filteredRepos
@@ -643,6 +647,7 @@ export function App() {
   const visibleIssues = filteredIssues.slice((issuePageSafe - 1) * issuePageSize, issuePageSafe * issuePageSize);
   const visiblePullRequests = filteredPullRequests.slice((prPageSafe - 1) * prPageSize, prPageSafe * prPageSize);
   const visibleRepos = filteredRepos.slice((repoPageSafe - 1) * repoPageSize, repoPageSafe * repoPageSize);
+  const hasSelection = filteredRepos.length > 0;
   const repoInsightTargets = tab === "repos"
     ? (repoSort.startsWith("health_")
       ? filteredRepos.map((repo) => repo.nameWithOwner)
@@ -661,13 +666,16 @@ export function App() {
   useEffect(() => {
     if (authState !== "authenticated") return;
     if (tab !== "repos" && tab !== "insights" && tab !== "alerts") return;
+    if (!filterScope || !milestonesEnabled || (tab === "insights" && !hasSelection)) return;
     const targeted = tab === "repos";
     if (targeted && !repoInsightTargets.length) return;
     const cacheKey = targeted
       ? `${CACHE_KEY.insights}?${new URLSearchParams(repoInsightTargets.map((repo) => ["repo", repo])).toString()}`
       : CACHE_KEY.insights;
     const cached = peek<RepoInsightsData>(cacheKey);
+    setInsightAuth(false);
     setInsightsFailed(false);
+    if (!targeted) setGeneratedAt(cached?.generatedAt ?? "");
     if (!targeted) setInsightsLoaded(Boolean(cached));
     if (cached) {
       if (!targeted) setRepoInsights(cached.insights);
@@ -682,6 +690,7 @@ export function App() {
       signal: controller.signal,
     }).promise.then((data) => {
       if (controller.signal.aborted) return;
+      if (!targeted) setGeneratedAt(data.generatedAt);
       setInsightsLoaded(true);
       if (!targeted) setRepoInsights(data.insights);
       else setRepoInsights((current) => {
@@ -689,18 +698,20 @@ export function App() {
         for (const insight of data.insights) merged.set(insight.repo, insight);
         return [...merged.values()];
       });
-    }).catch(() => {
-      if (!controller.signal.aborted && !cached) setInsightsFailed(true);
+    }).catch((error: unknown) => {
+      if (controller.signal.aborted) return;
+      setInsightAuth(error instanceof Error && error.name === "AuthRequiredClientError");
+      setInsightsFailed(true);
     });
     return () => controller.abort();
-  }, [tab, authState, activeAccountId, repoInsightTargetKey]);
+  }, [tab, authState, filterScope, milestonesEnabled, hasSelection, repoInsightTargetKey]);
 
   const draftCount = pullRequests.filter((pr) => pr.isDraft).length;
   const awaitingReviewCount = pullRequests.filter((pr) => !pr.isDraft && pr.reviewsCount === 0).length;
   const approvedCount = pullRequests.filter((pr) => pr.reviewDecision === "APPROVED").length;
   const stalePrCount = pullRequests.filter((pr) => Date.now() - new Date(pr.updatedAt).getTime() > 14 * 86_400_000).length;
-  const averageHealth = repoInsights.length ? Math.round(repoInsights.reduce((sum, insight) => sum + insight.healthScore, 0) / repoInsights.length) : 0;
-  const totalAlerts = repoInsights.reduce((sum, insight) => sum + insight.alerts.length, 0);
+  const averageHealth = scopedInsights.length ? Math.round(scopedInsights.reduce((sum, insight) => sum + insight.healthScore, 0) / scopedInsights.length) : 0;
+  const totalAlerts = scopedInsights.reduce((sum, insight) => sum + insight.alerts.length, 0);
   const totalSecurityAlerts = repoInsights.reduce((sum, insight) => sum + insight.securityAlertsCount, 0);
   const securityRepoCount = repoInsights.filter((insight) => insight.securityAlertsCount > 0).length;
   const securityInsightsAlertCount = securityInsights.reduce((sum, insight) => sum + insight.alerts.length, 0);
@@ -884,7 +895,7 @@ export function App() {
           issueFilters={issueFilters}
           prFilters={prFilters}
           repoFilters={repoFilters}
-          topicControls={tab === "repos" && (view.counts.length > 0) && (
+          topicControls={(tab === "repos" || tab === "insights") && (view.counts.length > 0) && (
             <details open={topics.size > 0}>
               <summary>{t("topics.any")} ({topics.size})</summary>
               <label><input type="checkbox" checked={grouped}
@@ -1098,17 +1109,22 @@ export function App() {
 
           {tab === "insights" ? (
             <div className="view-insights" style={{ display: "block" }}>
+              {reposLoaded && loadedScope === filterScope ? <AnalyticsSummary repos={filteredRepos} insights={scopedInsights} github={milestonesEnabled}
+                fetchedAt={fetchedAt} generatedAt={generatedAt} loading={!insightsLoaded && !insightsFailed}
+                authError={insightAuth} failed={insightsFailed} open={openRepoModal} /> : <p>{t("common.loading")}</p>}
+              {loadedScope === filterScope && milestonesEnabled && hasSelection && <>
               <section className="stats">
                 <div className="stat"><div className="k">{t("stats.averageHealth")}</div><div className="v">{countText(averageHealth, insightsLoaded)}</div><div className="sub">{t("stats.acrossTrackedRepos")}</div></div>
                 <div className="stat"><div className="k">{t("stats.alertCount")}</div><div className="v">{countText(totalAlerts, insightsLoaded)}</div><div className="sub">{t("stats.activeRisksDetected")}</div></div>
                 <div className="stat"><div className="k">{t("stats.reposWithInsights")}</div><div className="v">{countText(filteredInsights.length, insightsLoaded)}</div><div className="sub">{t("stats.alertsOpportunitiesCorrelations")}</div></div>
-                <div className="stat"><div className="k">{t("stats.atRiskRepos")}</div><div className="v">{countText(repoInsights.filter((insight) => insight.healthLabel === "risky").length, insightsLoaded)}</div><div className="sub">{t("stats.healthScoreUnder55")}</div></div>
+                <div className="stat"><div className="k">{t("stats.atRiskRepos")}</div><div className="v">{countText(scopedInsights.filter((insight) => insight.healthLabel === "risky").length, insightsLoaded)}</div><div className="sub">{t("stats.healthScoreUnder55")}</div></div>
               </section>
               <InsightsView status={insightsLoaded ? "ready" : insightsFailed ? "failed" : "loading"} insights={filteredInsights} reposByName={reposByName} onRepoClick={openRepoModal} />
+              </>}
             </div>
           ) : null}
 
-          {tab === "alerts" ? (
+          {tab === "alerts" && !milestonesEnabled ? <p>{t("analytics.unsupported")}</p> : tab === "alerts" ? (
             <div className="view-alerts" style={{ display: "block" }}>
               <section className="stats">
                 <div className="stat"><div className="k">{t("alerts.totalAlerts")}</div><div className="v">{countText(totalSecurityAlerts, insightsLoaded)}</div><div className="sub">{t("alerts.affectedRepos", { count: countText(securityRepoCount, insightsLoaded) })}</div></div>

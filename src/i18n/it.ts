@@ -1,6 +1,10 @@
 import type { en } from "./en";
 
 export const it: Record<keyof typeof en, string> = {
+  "analytics.stale": "Dati obsoleti",
+  "analytics.unsupported": "Solo GitHub",
+  "analytics.lifetime": "Da sempre",
+  "analytics.auth": "Accedi di nuovo",
   "lb.board": "Bacheca per etichette",
   "lb.backlog": "Da pianificare",
   "lb.ready": "Pronte",

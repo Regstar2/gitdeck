@@ -13,6 +13,7 @@ export interface CachedStats {
   issues: unknown[];
   pullRequests: unknown[];
   fetchedAt: string;
+  accountKey?: string | null;
   savedAt: number;
 }
 

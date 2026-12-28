@@ -1,6 +1,10 @@
 import type { en } from "./en";
 
 export const fr: Partial<Record<keyof typeof en, string>> = {
+  "analytics.stale": "Données obsolètes",
+  "analytics.unsupported": "GitHub uniquement",
+  "analytics.lifetime": "Depuis le début",
+  "analytics.auth": "Reconnectez-vous",
   "lb.board": "Tableau par étiquette",
   "lb.backlog": "À planifier",
   "lb.ready": "Prêt",

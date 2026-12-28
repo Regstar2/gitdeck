@@ -1,3 +1,4 @@
+import { invalidateInsights } from "../repoInsights";
 import { invalidateClosedIssues } from "../closedIssues";
 import { invalidateMilestones } from "../milestones";
 import { buildGitLabInstanceConfig } from "../../utils/gitlab";
@@ -42,6 +43,7 @@ interface AccountSummary {
 /** Every account mutation invalidates the per-account caches. */
 function invalidateAccountCaches(): void {
   invalidateDataCache();
+  invalidateInsights();
   invalidateNotificationsCache();
   invalidateCIHealthCache();
   invalidateMilestones();
