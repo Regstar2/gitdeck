@@ -13,6 +13,8 @@ export const ru: Record<keyof typeof en, string> = {
   "language.switchTo": "Сменить язык",
   "common.loading": "Загрузка",
   "common.loadingEllipsis": "Загрузка…",
+  "metrics.denied": "GitHub отказал в доступе",
+  "metrics.failed": "Не удалось выполнить запрос к GitHub. Повторите попытку.",
   "common.unavailable": "Недоступно",
   "common.availableOnOpen": "Доступно при открытии",
   "repoDetails.releases": "Релизы",
