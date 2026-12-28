@@ -326,3 +326,12 @@ bypasses that cache. Counts reflect the accessible repository list and data read
 at query time, not an atomic historical snapshot; concurrent issue changes,
 deleted issues, inaccessible repositories or missing historical events cannot
 be reconstructed. Non-GitHub providers do not support this metric.
+
+## Local repository pins
+
+Use **Pin** or **Unpin** in Repositories or Overview. **Pinned only** narrows
+the current filters. Pins keep the selected sort order within each group.
+The browser stores IDs per provider, host configuration and account.
+Older rows without IDs use the lowercase owner/repository path. Pin again
+after a path change or when a previously missing ID becomes available.
+Pins never change stars or other remote settings.

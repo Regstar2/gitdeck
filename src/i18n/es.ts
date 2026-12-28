@@ -1,6 +1,11 @@
 import type { en } from "./en";
 
 export const es: Partial<Record<keyof typeof en, string>> = {
+  "pins.add": "Fijar",
+  "pins.remove": "Desfijar",
+  "pins.only": "Solo fijados",
+  "pins.empty": "Sin repositorios fijados",
+  "pins.temporary": "Cambios temporales",
   "closed.title": "Incidencias cerradas en el período",
   "closed.definition": "Incidencias actualmente cerradas según su último cierre, sin solicitudes de incorporación. No se cuentan cierres anteriores ni incidencias reabiertas. Fechas inclusivas en UTC.",
   "closed.period": "Período",

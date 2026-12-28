@@ -184,6 +184,7 @@ async function restPaginate<T>(account: Account, path: string, perPage = 50, max
 
 function normalizeRepo(raw: ForgejoRepo): GhRepo {
   return {
+    id: raw.id,
     nameWithOwner: raw.full_name,
     name: raw.name,
     owner: { login: raw.owner.login ?? raw.owner.username ?? "", avatarUrl: raw.owner.avatar_url },

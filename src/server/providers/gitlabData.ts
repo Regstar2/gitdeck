@@ -151,6 +151,7 @@ function permission(project: GitLabProject): string | null {
 
 function normalizeRepo(project: GitLabProject): GhRepo {
   return {
+    id: project.id,
     nameWithOwner: project.path_with_namespace,
     name: project.name,
     owner: {

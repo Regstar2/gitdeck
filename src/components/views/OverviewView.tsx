@@ -7,6 +7,7 @@ import type { Group } from "../../utils/milestones";
 import type { summarize } from "../../utils/overview";
 
 interface Props {
+  renderPin?: (repo: GhRepo) => ReactNode;
   account: string;
   summary: ReturnType<typeof summarize>;
   visible: GhRepo[];
@@ -15,7 +16,7 @@ interface Props {
   open: (repo: GhRepo, target: "overview" | "issues" | "prs" | "milestones" | "actions") => void;
 }
 
-export function OverviewView({ account, summary, visible, refresh, children, open }: Props) {
+export function OverviewView({ renderPin, account, summary, visible, refresh, children, open }: Props) {
   const { t, language } = useI18n();
   const [enabled, setEnabled] = useState(false);
   const [ci, setCi] = useState<Map<string, string>>();
@@ -75,6 +76,7 @@ export function OverviewView({ account, summary, visible, refresh, children, ope
             const group = groups?.get(name);
             return <tr key={name}>
               <td><button className="btn ghost" onClick={() => open(repo, "overview")}>{name}</button>
+                {renderPin?.(repo)}
                 <small>{repo.visibility || unknown}</small></td>
               <td>{repo.primaryLanguage?.name || "—"}</td>
               <td><button className="btn ghost" onClick={() => open(repo, "issues")}>{repo.openIssueCount ?? unknown}</button></td>

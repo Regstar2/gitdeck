@@ -339,6 +339,7 @@ export class GitHubProvider implements Provider {
       if (!owned) return collected;
       for (const node of owned.nodes) {
         collected.push({
+          id: node.id,
           nameWithOwner: node.nameWithOwner,
           name: node.name,
           owner: node.owner,
@@ -590,7 +591,7 @@ query($owner: String!, $cursor: String) {
     repositories(first: 100, after: $cursor, ownerAffiliations: [OWNER]) {
       pageInfo { endCursor hasNextPage }
       nodes {
-        nameWithOwner name
+        id nameWithOwner name
         owner { login avatarUrl }
         description stargazerCount forkCount
         issues(states: OPEN) { totalCount }
@@ -727,6 +728,7 @@ interface PullRequestSearchResponse {
 }
 
 interface RepoNode {
+  id: string;
   nameWithOwner: string;
   name: string;
   owner: { login: string; avatarUrl?: string };

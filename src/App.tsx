@@ -1,3 +1,4 @@
+import { groupPins, pinKey, pinScope, readPins, savePins } from "./utils/pins";
 import { OverviewView } from "./components/views/OverviewView";
 import { summarize } from "./utils/overview";
 import { MilestonesView } from "./components/views/MilestonesView";
@@ -561,7 +562,34 @@ export function App() {
   }, [nonArchivedIssues, issueFilters, issueSort, userLogin, milestonesEnabled]);
   const filteredPullRequests = useMemo(() => sortPullRequests(filterPullRequests(nonArchivedPullRequests, prFilters, userLogin), prSort), [nonArchivedPullRequests, prFilters, prSort, userLogin]);
   const effectiveSort = tab === "overview" && repoSort.startsWith("health_") ? "pushed_desc" : repoSort;
-  const sortedRepos = useMemo(() => sortRepos(filterRepos(repos, issues, repoFilters), issues, effectiveSort, insightsByRepo), [repos, issues, repoFilters, effectiveSort, insightsByRepo]);
+  const scope = activeAccount && !accountsLoading ? pinScope(activeAccount) : "";
+  const initialPins = useMemo(() => scope ? readPins(scope) : new Set<string>(), [scope]);
+  const [selection, setSelection] = useState<{
+    scope: string; pins: Set<string>; only: boolean; temporary: boolean;
+  }>();
+  const { pins, only, temporary } = selection?.scope === scope
+    ? selection : { pins: initialPins, only: false, temporary: false };
+  const renderPin = (repo: GhRepo) => {
+    if (!scope) return null;
+    const key = pinKey(repo);
+    const pinned = pins.has(key);
+    const action = t(pinned ? "pins.remove" : "pins.add");
+    return <button type="button" className={pinned ? "btn primary" : "btn ghost"}
+      aria-label={action + " " + repo.nameWithOwner} aria-pressed={pinned}
+      onKeyDown={event => event.stopPropagation()}
+      onClick={event => {
+        event.stopPropagation();
+        const next = new Set(pins);
+        if (pinned) next.delete(key);
+        else next.add(key);
+        const failed = !savePins(scope, next);
+        setSelection({ scope, pins: next, only, temporary: failed });
+        if (!pinned) setRepoPage(1);
+      }}>{pinned && "✓ "}{action}</button>;
+  };
+  const normalOrder = useMemo(() => sortRepos(filterRepos(repos, issues, repoFilters), issues, effectiveSort, insightsByRepo), [repos, issues, repoFilters, effectiveSort, insightsByRepo]);
+  const sortedRepos = useMemo(() => tab === "repos" || tab === "overview"
+    ? groupPins(normalOrder, pins, only) : normalOrder, [tab, normalOrder, pins, only]);
   const overview = useMemo(() => tab === "overview" ? summarize(sortedRepos) : null, [tab, sortedRepos]);
   const filteredRepos = overview?.rows ?? sortedRepos;
   const filteredInsights = useMemo(
@@ -747,6 +775,14 @@ export function App() {
     <div className="toolbar">
       <span className="count-chip"><strong>{countText(visibleRepos.length, reposLoaded)}</strong> {t("common.of")} <span>{countText(filteredRepos.length, reposLoaded)}</span> {t("common.shown")}</span>
       <div className="spacer" />
+      {scope && <>
+        <label><input type="checkbox" checked={only} onChange={event => {
+          setSelection({ scope, pins, temporary, only: event.target.checked });
+          setRepoPage(1);
+        }} /> {t("pins.only")}</label>
+        {reposLoaded && !repos.some(repo => pins.has(pinKey(repo))) && <small>{t("pins.empty")}</small>}
+        {temporary && <small role="status">{t("pins.temporary")}</small>}
+      </>}
       <label htmlFor="repo-sort">{t("common.sort")}</label>
       <select id="repo-sort" className="sort" value={effectiveSort} onChange={(event) => setRepoSort(event.target.value)}>
         <option value="stars_desc">{t("sort.mostStars")}</option>
@@ -953,7 +989,7 @@ export function App() {
             activeAccount?.providerKind !== "github" ? <p>{t("ms.unsupported")}</p> :
             !reposLoaded ? <p>{t("common.loadingEllipsis")}</p> :
             <div className="view-repos" style={{ display: "block" }}>
-              <OverviewView key={activeAccount.id} account={activeAccount.id} summary={overview}
+              <OverviewView renderPin={renderPin} key={activeAccount.id} account={activeAccount.id} summary={overview}
                 visible={visibleRepos} refresh={milestoneRefresh} open={(repo, target) => {
                   if (target !== "issues" && target !== "prs") return openRepoModal(repo, target);
                   if (archivedRepoNames.has(repo.nameWithOwner)) {
@@ -984,6 +1020,7 @@ export function App() {
               </section>
               {repoToolbar}
               <RepoGrid
+                renderPin={renderPin}
                 repos={visibleRepos}
                 issues={issues}
                 insightsByRepo={insightsByRepo}

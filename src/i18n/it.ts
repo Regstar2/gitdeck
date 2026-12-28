@@ -1,6 +1,11 @@
 import type { en } from "./en";
 
 export const it: Record<keyof typeof en, string> = {
+  "pins.add": "Fissa",
+  "pins.remove": "Rimuovi dai fissati",
+  "pins.only": "Solo fissati",
+  "pins.empty": "Nessun repository fissato",
+  "pins.temporary": "Modifiche temporanee",
   "closed.title": "Issue chiuse nel periodo",
   "closed.definition": "Issue attualmente chiuse, per data dell’ultima chiusura, escluse le pull request. Le chiusure precedenti e le issue riaperte non sono conteggiate. Date inclusive in UTC.",
   "closed.period": "Periodo",
