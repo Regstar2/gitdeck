@@ -1,5 +1,8 @@
 import type { Language } from "./i18n";
 
+const russianTime = new Intl.RelativeTimeFormat("ru");
+const russianCompact = new Intl.NumberFormat("ru", { notation: "compact", maximumFractionDigits: 1 });
+
 const RELATIVE_TIME_LABELS: Record<Language, {
   now: string;
   minute: (value: number) => string;
@@ -48,6 +51,14 @@ const RELATIVE_TIME_LABELS: Record<Language, {
     month: (value) => `vor ${value} Mon.`,
     year: (value) => `vor ${value} J`,
   },
+  ru: {
+    now: "только что",
+    minute: (value) => russianTime.format(-value, "minute"),
+    hour: (value) => russianTime.format(-value, "hour"),
+    day: (value) => russianTime.format(-value, "day"),
+    month: (value) => russianTime.format(-value, "month"),
+    year: (value) => russianTime.format(-value, "year"),
+  },
   zh: {
     now: "刚刚",
     minute: (value) => `${value} 分钟前`,
@@ -62,6 +73,11 @@ function currentLanguage(): Language {
   if (typeof document === "undefined") return "en";
   const language = document.documentElement.lang.split("-")[0] as Language;
   return language in RELATIVE_TIME_LABELS ? language : "en";
+}
+
+// Keep the browser default for views that historically used it outside Russian.
+export function browserLocale(): string | undefined {
+  return currentLanguage() === "ru" ? "ru" : undefined;
 }
 
 export function formatRelativeTime(iso: string, now = Date.now(), language: Language = currentLanguage()): string {
@@ -83,6 +99,7 @@ export function formatRelativeTime(iso: string, now = Date.now(), language: Lang
 }
 
 export function formatNumber(value: number): string {
+  if (currentLanguage() === "ru") return russianCompact.format(value);
   if (value >= 1_000_000) return `${(value / 1_000_000).toFixed(1).replace(/\.0$/, "")}M`;
   if (value >= 1_000) return `${(value / 1_000).toFixed(1).replace(/\.0$/, "")}k`;
   return String(value);

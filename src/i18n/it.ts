@@ -9,6 +9,7 @@ export const it: Record<keyof typeof en, string> = {
   "language.es": "Español",
   "language.de": "Deutsch",
   "language.zh": "中文",
+  "language.ru": "Русский",
   "language.switchTo": "Cambia lingua",
   "common.loading": "Caricamento",
   "common.loadingEllipsis": "Caricamento...",

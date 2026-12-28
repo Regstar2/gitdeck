@@ -9,6 +9,7 @@ export const zh: Partial<Record<keyof typeof en, string>> = {
   "language.es": "Español",
   "language.de": "Deutsch",
   "language.zh": "中文",
+  "language.ru": "Русский",
   "language.switchTo": "切换语言",
   "common.loading": "加载中",
   "common.loadingEllipsis": "加载中...",

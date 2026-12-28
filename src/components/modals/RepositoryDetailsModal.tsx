@@ -16,7 +16,7 @@ import { issueCountForRepo } from "../../utils/dashboard";
 import { getLanguageColor } from "../../utils/colors";
 import { buildDailyRepoDigestMarkdown } from "../../utils/digests";
 import { isValidRepoName } from "../../utils/aliasQuery";
-import { formatBytes, formatNumber, formatReadableDate, formatRelativeTime } from "../../utils/format";
+import { formatBytes, formatNumber, formatReadableDate, formatRelativeTime, browserLocale } from "../../utils/format";
 import { MAX_PINNED_REPOSITORY_TABS, normalizePinnedRepositoryTabs } from "../../utils/repository";
 import type { RepositoryDetailTab } from "../../utils/repository";
 import { clampPage } from "../../utils/pagination";
@@ -62,7 +62,7 @@ function loadPinnedDetailTabs(): DetailTab[] {
 
 function formatReleaseDate(iso: string | null | undefined, unpublished: string) {
   if (!iso) return unpublished;
-  return new Date(iso).toLocaleDateString();
+  return new Date(iso).toLocaleDateString(browserLocale());
 }
 
 function apiErrorMessage(raw: string | null | undefined): string | null {
@@ -659,8 +659,8 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
               <div className="repo-detail-label">{t("repoDetails.language")}</div>
               <div className="repo-detail-value">{language ? <><span className="lang-dot" style={{ background: getLanguageColor(language) }} />{language}</> : t("common.none")}</div>
             </div>
-            <div><div className="repo-detail-label">{t("repoDetails.lastPush")}</div><div className="repo-detail-value" title={new Date(repo.pushedAt).toLocaleString()}>{formatRelativeTime(repo.pushedAt)}</div></div>
-            <div><div className="repo-detail-label">{t("repoDetails.lastUpdate")}</div><div className="repo-detail-value" title={new Date(repo.updatedAt).toLocaleString()}>{formatRelativeTime(repo.updatedAt)}</div></div>
+            <div><div className="repo-detail-label">{t("repoDetails.lastPush")}</div><div className="repo-detail-value" title={new Date(repo.pushedAt).toLocaleString(browserLocale())}>{formatRelativeTime(repo.pushedAt)}</div></div>
+            <div><div className="repo-detail-label">{t("repoDetails.lastUpdate")}</div><div className="repo-detail-value" title={new Date(repo.updatedAt).toLocaleString(browserLocale())}>{formatRelativeTime(repo.updatedAt)}</div></div>
             {details?.meta?.license?.name ? <div><div className="repo-detail-label">{t("repoDetails.license")}</div><div className="repo-detail-value">{details.meta.license.name}</div></div> : null}
             {details?.meta?.default_branch ? <div><div className="repo-detail-label">{t("repoDetails.defaultBranch")}</div><div className="repo-detail-value">{details.meta.default_branch}</div></div> : null}
             {latestRelease ? <div><div className="repo-detail-label">{t("repoDetails.latestRelease")}</div><a className="repo-detail-value repo-detail-meta-link" href={latestRelease.html_url} target="_blank" rel="noreferrer" title={latestRelease.name || latestRelease.tag_name}>{latestRelease.tag_name}</a></div> : null}
@@ -772,7 +772,7 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
                   <a href={person.html_url || person.url} target="_blank" rel="noreferrer" key={`${name}-${index}`}>
                     {person.avatar_url || person.avatarUrl ? <img src={person.avatar_url || person.avatarUrl} alt="" /> : <span className="repo-detail-avatar-fallback">{name.slice(0, 1).toUpperCase()}</span>}
                     <span>{name}</span>
-                    <em title={`${person.contributions.toLocaleString()} commits contributed`} aria-label={`${person.contributions.toLocaleString()} commits contributed`}>{formatNumber(person.contributions)} commits</em>
+                    <em title={`${person.contributions.toLocaleString(browserLocale())} commits contributed`} aria-label={`${person.contributions.toLocaleString(browserLocale())} commits contributed`}>{formatNumber(person.contributions)} commits</em>
                   </a>
                   );
                 })}
@@ -1188,7 +1188,7 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
                   <div className="ref-bar"><div className="ref-bar-fill" style={{ width: `${progress}%` }} /></div>
                   <em>
                     {formatNumber(milestone.closed_issues)} closed · {formatNumber(milestone.open_issues)} open
-                    {milestone.due_on ? ` · due ${new Date(milestone.due_on).toLocaleDateString()}` : ""}
+                    {milestone.due_on ? ` · due ${new Date(milestone.due_on).toLocaleDateString(browserLocale())}` : ""}
                   </em>
                 </a>
               );

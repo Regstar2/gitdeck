@@ -9,6 +9,7 @@ export const fr: Partial<Record<keyof typeof en, string>> = {
   "language.es": "Español",
   "language.de": "Deutsch",
   "language.zh": "中文",
+  "language.ru": "Русский",
   "language.switchTo": "Changer de langue",
   "common.loading": "Chargement",
   "common.loadingEllipsis": "Chargement...",

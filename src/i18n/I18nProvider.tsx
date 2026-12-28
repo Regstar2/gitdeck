@@ -31,6 +31,8 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const [language, setLanguageState] = useState<Language>(initialLanguage);
 
   const setLanguage = (nextLanguage: Language) => {
+    // Formatters read the document language during the next render.
+    document.documentElement.lang = nextLanguage;
     setLanguageState(nextLanguage);
     if (typeof window !== "undefined") persistLanguage(window.localStorage, nextLanguage);
   };
