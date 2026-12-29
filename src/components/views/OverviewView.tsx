@@ -1,3 +1,4 @@
+import { fetchForSession } from "../../api/github";
 import { ClosedIssuesView } from "./ClosedIssuesView";
 import { useEffect, useState, type ReactNode } from "react";
 import { fetchCIHealth } from "../../api/github";
@@ -31,7 +32,7 @@ export function OverviewView({ renderPin, account, summary, visible, refresh, ch
       if (!signal.aborted) setCi(new Map(data.repos.map(r =>
         [r.repo, r.lastRun?.conclusion || r.lastRun?.status || ""])));
     }).catch(() => { if (!signal.aborted) setCi(new Map()); });
-    fetch(`/api/milestones?account=${encodeURIComponent(account)}&fresh=${Number(refresh > 0)}`, { signal })
+    fetchForSession(`/api/milestones?account=${encodeURIComponent(account)}&fresh=${Number(refresh > 0)}`, { signal })
       .then(async response => {
         if (!response.ok) throw new Error();
         const data: { groups: Group[] } = await response.json();

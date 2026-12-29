@@ -1,3 +1,4 @@
+import { fetchForSession } from "../../api/github";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../../i18n/I18nProvider";
 import { presetRange, rangeBounds, summarizeClosedIssues, utcDay, type ClosedIssueGroup } from "../../utils/closedIssues";
@@ -31,7 +32,7 @@ export function ClosedIssuesView({ account, names, visible, refresh }: Props) {
     lastRefresh.current = { refresh, retry };
     const repos: string[] = JSON.parse(scope);
     if (!repos.length) { setResult({ key, groups: [] }); return; }
-    fetch("/api/closed-issues", {
+    fetchForSession("/api/closed-issues", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ account, repos, start, end, fresh }),

@@ -1,3 +1,4 @@
+import { currentSession, invalidateSession } from "./analyticsSession";
 import { access, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { loadExternalAccountDraft } from "./authProvider";
@@ -239,9 +240,12 @@ export async function get(id: string): Promise<Account | null> {
 }
 
 export async function getActive(): Promise<Account | null> {
+  const session = currentSession();
+  if (session) return session.account;
   const s = await ensureState();
   await ensureExternalAccount(s);
   const activeId = s.persisted.activeId;
+  if (activeId === EXTERNAL_ACCOUNT_ID) return s.ephemeral.find(item => item.id === activeId) ?? null;
   if (activeId) {
     const persisted = s.persisted.accounts.find((account) => account.id === activeId);
     if (persisted) return persisted;
@@ -253,21 +257,22 @@ export async function getActive(): Promise<Account | null> {
 
 export async function setActive(id: string): Promise<Account | null> {
   const s = await ensureState();
+  invalidateSession();
   const target =
     s.persisted.accounts.find((account) => account.id === id) ??
     s.ephemeral.find((account) => account.id === id);
   if (!target) return null;
-  if (s.persisted.activeId !== id && !target.ephemeral) {
+  if (s.persisted.activeId !== id) {
+    // Persist only the selection, never an external credential.
     s.persisted.activeId = id;
     await writePersisted(s.persisted);
-  } else if (target.ephemeral) {
-    // Cannot persist an ephemeral as active; just return it.
   }
   return target;
 }
 
 export async function add(account: Account): Promise<Account> {
   const s = await ensureState();
+  invalidateSession();
   if (account.ephemeral) {
     const without = s.ephemeral.filter((existing) => existing.id !== account.id);
     s.ephemeral = [...without, account];
@@ -282,6 +287,7 @@ export async function add(account: Account): Promise<Account> {
 
 export async function update(id: string, patch: Partial<Account>): Promise<Account | null> {
   const s = await ensureState();
+  invalidateSession();
   const idx = s.persisted.accounts.findIndex((account) => account.id === id);
   if (idx >= 0) {
     const merged = { ...s.persisted.accounts[idx], ...patch, id };
@@ -304,6 +310,7 @@ export async function update(id: string, patch: Partial<Account>): Promise<Accou
 
 export async function remove(id: string): Promise<boolean> {
   const s = await ensureState();
+  invalidateSession();
   const before = s.persisted.accounts.length;
   s.persisted.accounts = s.persisted.accounts.filter((account) => account.id !== id);
   if (s.persisted.accounts.length !== before) {
@@ -319,6 +326,7 @@ export async function remove(id: string): Promise<boolean> {
 
 export async function clear(): Promise<void> {
   const s = await ensureState();
+  invalidateSession();
   s.persisted = emptyData();
   s.ephemeral = [];
   try {
@@ -329,6 +337,8 @@ export async function clear(): Promise<void> {
 }
 
 export async function getProviderConfig(providerConfigId: string): Promise<ProviderConfig | null> {
+  const config = currentSession()?.provider.config;
+  if (config?.id === providerConfigId) return config;
   const s = await ensureState();
   return s.persisted.providerConfigs[providerConfigId] ?? null;
 }
@@ -340,11 +350,13 @@ export async function listProviderConfigs(): Promise<Record<string, ProviderConf
 
 export async function upsertProviderConfig(config: ProviderConfig): Promise<void> {
   const s = await ensureState();
+  invalidateSession();
   s.persisted.providerConfigs = { ...s.persisted.providerConfigs, [config.id]: config };
   await writePersisted(s.persisted);
 }
 
 export function resetForTesting(): void {
+  invalidateSession();
   state = null;
   initPromise = null;
 }

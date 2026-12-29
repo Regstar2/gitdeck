@@ -2,6 +2,7 @@ import { expect, it, vi } from "vitest";
 import { getRepoInsightsCached } from "../../src/server/repoInsights";
 import { ghApiJson, restApiPaginate } from "../../src/server/githubClient";
 
+vi.mock("../../src/server/analyticsRoute", () => ({ withAnalytics: (job: () => unknown) => job() }));
 vi.mock("../../src/server/githubClient", () => ({ ghApiJson: vi.fn(), restApiPaginate: vi.fn() }));
 vi.mock("../../src/server/securityAlerts", () => ({
   fetchRepoSecuritySummary: async () => ({ totalOpen: 2, unavailable: false }),

@@ -1,3 +1,4 @@
+import { fetchForSession } from "../../api/github";
 import { useEffect, useState } from "react";
 import { useI18n } from "../../i18n/I18nProvider";
 import { selectMilestones, type Group } from "../../utils/milestones";
@@ -36,7 +37,7 @@ export function MilestonesView({ account, refresh, scope, onIssues, onRepo }: Pr
     const { signal } = controller;
     setFailed(false);
     setGroups(undefined);
-    fetch(`/api/milestones?account=${encodeURIComponent(account)}&fresh=${refresh ? 1 : 0}`, { signal })
+    fetchForSession(`/api/milestones?account=${encodeURIComponent(account)}&fresh=${refresh ? 1 : 0}`, { signal })
       .then(async response => {
         if (!response.ok) throw new Error();
         const data = await response.json();

@@ -32,8 +32,12 @@ function noopHandler(): void {}
 export class AppRouter {
   private readonly tree = Router({ ignoreTrailingSlash: true, caseSensitive: true });
 
+  middleware?: (ctx: RouteContext, handler: RouteHandler) => Promise<void>;
+
   on(methods: RouteMethod | RouteMethod[], path: string, handler: RouteHandler): this {
-    this.tree.on(methods, path, noopHandler, handler);
+    const middleware = this.middleware;
+    const wrapped: RouteHandler = middleware ? ctx => middleware(ctx, handler) : handler;
+    this.tree.on(methods, path, noopHandler, wrapped);
     return this;
   }
 

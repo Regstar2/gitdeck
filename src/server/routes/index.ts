@@ -1,3 +1,4 @@
+import { analyticsRoute } from "../analyticsRoute";
 import { actionRuns } from "../actionRuns";
 import { activity } from "../activity";
 import { collectReactions } from "../reactions";
@@ -15,6 +16,7 @@ import { registerRepositoryRoutes } from "./repository";
 export function registerApiRoutes(router: AppRouter): void {
   registerAuthRoutes(router);
   registerAccountRoutes(router);
+  router.middleware = analyticsRoute;
   registerDashboardRoutes(router);
   registerRepositoryRoutes(router);
   registerMentionRoutes(router);
@@ -33,4 +35,5 @@ export function registerApiRoutes(router: AppRouter): void {
   });
   registerProjectRoutes(router);
   registerNotificationRoutes(router);
+  router.middleware = undefined;
 }

@@ -1,3 +1,5 @@
+import { withAnalytics } from "./analyticsRoute";
+import { memoize } from "./analyticsSession";
 import { getActive } from "./accountStore";
 import { metricRequest } from "./metricRequest";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -65,14 +67,11 @@ async function mapWithConcurrency<T, R>(items: T[], concurrency: number, worker:
 }
 
 const INSIGHTS_TTL_MS = 15 * 60 * 1000;
-let insightsCache: { value: { ok: true; generatedAt: string; insights: RepoInsight[] }; expiresAt: number } | null = null;
-let inflight: Promise<{ ok: true; generatedAt: string; insights: RepoInsight[] } | { ok: false; error: string }> | null = null;
-
+const insightsStore = memoize(INSIGHTS_TTL_MS, buildRepoInsights);
 let generation = 0;
 export function invalidateInsights() {
   generation++;
-  insightsCache = null;
-  inflight = null;
+  insightsStore.invalidate();
 }
 
 async function buildRepoInsights(forceFresh: boolean, requestedRepos?: Set<string>) {
@@ -90,18 +89,7 @@ async function buildRepoInsights(forceFresh: boolean, requestedRepos?: Set<strin
 }
 
 export async function getRepoInsightsCached(forceFresh: boolean) {
-  if (!forceFresh && insightsCache && insightsCache.expiresAt > Date.now()) return insightsCache.value;
-  if (inflight) return inflight;
-
-  const version = generation;
-  inflight = buildRepoInsights(forceFresh).then((result) => {
-    if (version === generation && result.ok) insightsCache = { value: result, expiresAt: Date.now() + INSIGHTS_TTL_MS };
-    return result;
-  }).finally(() => {
-    if (version === generation) inflight = null;
-  });
-
-  return inflight;
+  return withAnalytics(() => insightsStore.get(forceFresh));
 }
 
 export async function handleRepoInsights(req: IncomingMessage, res: ServerResponse, u: URL): Promise<void> {

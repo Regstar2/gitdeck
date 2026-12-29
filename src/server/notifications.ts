@@ -1,3 +1,4 @@
+import { sessionState } from "./analyticsSession";
 import type { GhNotification, NotificationsData } from "../types/github";
 import { getActive as getActiveAccount } from "./accountStore";
 import { getProviderForAccount } from "./providers/registry";
@@ -12,8 +13,7 @@ interface FetchState {
   fetchedAt: string;
 }
 
-let cache: { state: FetchState; expiresAt: number } | null = null;
-let inflight: Promise<NotificationsResult> | null = null;
+const notifications = sessionState<{ value: { state: FetchState; expiresAt: number } | null; pending: Promise<NotificationsResult> | null }>(() => ({ value: null, pending: null }));
 
 export type NotificationsResult =
   | { ok: true; data: NotificationsData }
@@ -36,20 +36,21 @@ async function resolveActive(): Promise<{ account: Account; provider: Provider }
 }
 
 async function loadFresh(): Promise<NotificationsResult> {
+  const entry = notifications.get();
   const active = await resolveActive();
   if (!active) return { ok: false, error: "authentication required", needsAuth: true };
-  const ifModifiedSince = cache?.state.lastModified ?? null;
+  const ifModifiedSince = entry.value?.state.lastModified ?? null;
   const result = await active.provider.fetchNotifications(active.account, ifModifiedSince);
   if (!result.ok) return { ok: false, error: result.error, needsAuth: result.needsAuth };
   const fetchedAt = new Date().toISOString();
-  if (!result.refreshed && cache) {
+  if (!result.refreshed && entry.value) {
     const state: FetchState = {
-      notifications: cache.state.notifications,
-      lastModified: result.lastModified ?? cache.state.lastModified,
+      notifications: entry.value.state.notifications,
+      lastModified: result.lastModified ?? entry.value.state.lastModified,
       pollInterval: result.pollInterval,
       fetchedAt,
     };
-    cache = { state, expiresAt: Date.now() + TTL_MS };
+    entry.value = { state, expiresAt: Date.now() + TTL_MS };
     return { ok: true, data: toResponse(state) };
   }
   const state: FetchState = {
@@ -58,19 +59,20 @@ async function loadFresh(): Promise<NotificationsResult> {
     pollInterval: result.pollInterval,
     fetchedAt,
   };
-  cache = { state, expiresAt: Date.now() + TTL_MS };
+  entry.value = { state, expiresAt: Date.now() + TTL_MS };
   return { ok: true, data: toResponse(state) };
 }
 
 export async function getNotificationsCached(forceFresh: boolean): Promise<NotificationsResult> {
-  if (!forceFresh && cache && cache.expiresAt > Date.now()) {
-    return { ok: true, data: toResponse(cache.state) };
+  const entry = notifications.get();
+  if (!forceFresh && entry.value && entry.value.expiresAt > Date.now()) {
+    return { ok: true, data: toResponse(entry.value.state) };
   }
-  if (inflight) return inflight;
-  inflight = loadFresh().finally(() => {
-    inflight = null;
+  if (entry.pending) return entry.pending;
+  entry.pending = loadFresh().finally(() => {
+    entry.pending = null;
   });
-  return inflight;
+  return entry.pending;
 }
 
 export interface ReadResult {
@@ -81,21 +83,23 @@ export interface ReadResult {
 }
 
 function patchCacheThreadRead(threadId: string): void {
-  if (!cache) return;
-  const next = cache.state.notifications.map((entry) =>
+  const entry = notifications.get();
+  if (!entry.value) return;
+  const next = entry.value.state.notifications.map((entry) =>
     entry.id === threadId ? { ...entry, unread: false, lastReadAt: new Date().toISOString() } : entry,
   );
-  cache = { state: { ...cache.state, notifications: next }, expiresAt: cache.expiresAt };
+  entry.value = { state: { ...entry.value.state, notifications: next }, expiresAt: entry.value.expiresAt };
 }
 
 function patchCacheAllRead(repoFullName: string | null, lastReadAt: string): void {
-  if (!cache) return;
-  const next = cache.state.notifications.map((entry) => {
+  const entry = notifications.get();
+  if (!entry.value) return;
+  const next = entry.value.state.notifications.map((entry) => {
     if (repoFullName && entry.repository.nameWithOwner !== repoFullName) return entry;
     if (Date.parse(entry.updatedAt) > Date.parse(lastReadAt)) return entry;
     return { ...entry, unread: false, lastReadAt };
   });
-  cache = { state: { ...cache.state, notifications: next }, expiresAt: cache.expiresAt };
+  entry.value = { state: { ...entry.value.state, notifications: next }, expiresAt: entry.value.expiresAt };
 }
 
 export async function markThreadRead(threadId: string): Promise<ReadResult> {
@@ -122,5 +126,5 @@ export async function markAllRead(options: { repo?: string | null; lastReadAt?: 
 }
 
 export function invalidateNotificationsCache(): void {
-  cache = null;
+  notifications.clear();
 }

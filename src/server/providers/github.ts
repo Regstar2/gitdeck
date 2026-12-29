@@ -203,12 +203,13 @@ export class GitHubProvider implements Provider {
         Authorization: `Bearer ${token}`,
       },
     });
-    const identity = await readUpstreamJson<{ login?: string; avatar_url?: string; html_url?: string } | null>(this.config.label, response);
+    const identity = await readUpstreamJson<{ id?: number | string; login?: string; avatar_url?: string; html_url?: string } | null>(this.config.label, response);
     if (!identity.ok) {
       return { login: "", scope: response.headers.get("x-oauth-scopes") };
     }
     const data = identity.data ?? {};
     return {
+      id: data.id,
       login: data.login ?? "",
       scope: response.headers.get("x-oauth-scopes"),
       avatarUrl: data.avatar_url ?? null,

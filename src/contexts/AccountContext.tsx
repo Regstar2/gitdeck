@@ -10,6 +10,7 @@ import {
 } from "react";
 import {
   activateAccount,
+  selectSession,
   fetchAccounts,
   removeAccount as removeAccountApi,
   type AccountSummary,
@@ -33,27 +34,35 @@ export function AccountProvider({ children }: { children: ReactNode }) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const latest = useRef(0);
+  const session = useRef<string | null>(null);
   const mounted = useRef(true);
 
   const refresh = useCallback(async () => {
+    const version = ++latest.current;
     try {
       const data = await fetchAccounts();
-      if (!mounted.current) return;
-      setAccounts(data.accounts);
+      if (!mounted.current || version !== latest.current) return;
+      if (session.current !== data.sessionId) invalidateClientCache();
+      session.current = data.sessionId ?? null;
+      selectSession(session.current);
+      setAccounts(data.accounts.map(account => account.active ? { ...account, sessionId: data.sessionId } : account));
       setActiveId(data.activeId);
       setError(null);
     } catch (err) {
-      if (!mounted.current) return;
+      if (!mounted.current || version !== latest.current) return;
       setError((err as Error).message);
     } finally {
-      if (mounted.current) setLoading(false);
+      if (mounted.current && version === latest.current) setLoading(false);
     }
   }, []);
 
   useEffect(() => {
     mounted.current = true;
     void refresh();
+    window.addEventListener("gitdeck-session-changed", refresh);
     return () => {
+      window.removeEventListener("gitdeck-session-changed", refresh);
       mounted.current = false;
     };
   }, [refresh]);

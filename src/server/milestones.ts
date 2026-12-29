@@ -1,3 +1,4 @@
+import { sessionRevision, assertCurrent } from "./analyticsSession";
 import type { RepoMilestone } from "../types/github";
 import { getActive } from "./accountStore";
 import { getReposCached } from "./dashboardData";
@@ -45,7 +46,7 @@ export async function collect(names: string[], credential: string, signal: Abort
 }
 
 type Groups = Awaited<ReturnType<typeof collect>>;
-let cache: { id: string; credential: string; expires: number; groups: Groups } | undefined;
+let cache: { id: string; revision: number; expires: number; groups: Groups } | undefined;
 export function invalidateMilestones() { cache = undefined; }
 
 export async function milestones({ res, url }: RouteContext) {
@@ -58,7 +59,7 @@ export async function milestones({ res, url }: RouteContext) {
     if (account.providerKind !== "github") return sendJson(res, 400, { ok: false, unsupported: true });
     const { id, accessToken: credential } = account;
     const fresh = url.searchParams.get("fresh") === "1";
-    if (!fresh && cache?.id === id && cache.credential === credential && cache.expires > Date.now()) {
+    if (!fresh && cache?.id === id && cache.revision === sessionRevision() && cache.expires > Date.now()) {
       return sendJson(res, 200, { ok: true, groups: cache.groups });
     }
     const result = await getReposCached(fresh);
@@ -70,7 +71,8 @@ export async function milestones({ res, url }: RouteContext) {
     const groups = await collect(result.repos.map(r => r.nameWithOwner), credential, controller.signal);
     if (!await current()) throw new Error("Account changed");
     controller.signal.throwIfAborted();
-    cache = { id, credential, groups, expires: Date.now() + 300000 };
+    assertCurrent();
+    cache = { id, revision: sessionRevision(), groups, expires: Date.now() + 300000 };
     sendJson(res, 200, { ok: true, groups });
   } catch {
     if (!controller.signal.aborted) sendJson(res, 502, { ok: false });
