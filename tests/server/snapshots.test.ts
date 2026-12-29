@@ -1,3 +1,6 @@
+import { inventory } from "../../src/utils/downloadHistory";
+import { downloads } from "../../src/utils/downloads";
+import { readDownloadHistory, recordDownloads } from "../../src/server/downloadHistory";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { mkdtemp, readFile, unlink, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -90,3 +93,24 @@ it("keeps the last successful watcher observation across UTC boundaries and late
     { date: today, stars: 9, metrics: { watchers: { observedAt: early, attemptedAt: late, value: 4, status: "unavailable" } } },
   ]);
 }));
+
+it("isolates download histories and deduplicates concurrent same-time writes", async () => {
+  const save = (id: number, n: number, hour: string) => recordDownloads(repo(id), inventory(downloads([{
+    id: 7, published_at: "2020-01-01", assets: [{ id: 1, download_count: n }],
+  }]), yesterday + "T" + hour + ":00:00.000Z"));
+  const read = () => readDownloadHistory([repo(), repo(2), repo(), repo(3)], yesterday, today);
+  await session("a", async () => {
+    await Promise.all([save(1, 115, "02"), save(1, 100, "01"), save(1, 115, "02"),
+      save(2, 1, "01"), save(2, 6, "02"), save(3, 250, "03")]);
+    await recordDownloads(repo(), inventory(null, yesterday + "T02:00:00.000Z"));
+  });
+  await session("b", async () => {
+    expect((await read()).observedIncrease).toBeNull();
+  });
+  await session("a", async () => {
+    const result = await read();
+    expect(result).toMatchObject({ observedIncrease: 20, requestedRepositories: 3, measuredRepositories: 2 });
+    expect(result.repositories[0].intervals).toHaveLength(2);
+    expect((await readDownloadHistory([repo()], today, today)).observedIncrease).toBeNull();
+  });
+});

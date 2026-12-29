@@ -1,5 +1,7 @@
+import { inventory } from "../utils/downloadHistory";
+import { recordDownloads } from "./downloadHistory";
 import { withAnalytics } from "./analyticsRoute";
-import { memoize } from "./analyticsSession";
+import { AccountChanged, memoize } from "./analyticsSession";
 import { getActive } from "./accountStore";
 import { metricRequest } from "./metricRequest";
 import type { IncomingMessage, ServerResponse } from "node:http";
@@ -13,13 +15,20 @@ import { sendJsonCacheable } from "./http";
 import { downloads, windowTotal, type ReleaseInput } from "../utils/downloads";
 
 async function fetchInsightForRepo(repo: GhRepo, issues: GhIssue[], includeClones: boolean): Promise<RepoInsight> {
-  const [views, releases, security, clones] = await Promise.all([
+  const [views, { releases, observedAt }, security, clones] = await Promise.all([
     metricRequest(ghApiJson(`/repos/${repo.nameWithOwner}/traffic/views`)),
-    metricRequest(restApiPaginate<ReleaseInput>(`/repos/${repo.nameWithOwner}/releases?per_page=100`)),
+    metricRequest(restApiPaginate<ReleaseInput>(`/repos/${repo.nameWithOwner}/releases?per_page=100`))
+      .then(releases => ({ releases, observedAt: new Date().toISOString() })),
     fetchRepoSecuritySummary(repo.nameWithOwner).catch(() => ({ totalOpen: 0, unavailable: true })),
     includeClones ? metricRequest(ghApiJson(`/repos/${repo.nameWithOwner}/traffic/clones`)) : null,
   ]);
   const stats = releases.ok ? downloads(releases.data) : null;
+  try {
+    await recordDownloads(repo, inventory(stats, observedAt));
+  } catch (error) {
+    if (error instanceof AccountChanged) throw error;
+    console.warn("Could not save release download history");
+  }
   const totalDownloads = stats?.total ?? null;
   const recentDownloads = stats && totalDownloads !== null ? windowTotal(stats.releases, 30) : null;
   const latestReleasePublishedAt = stats?.releases.length
