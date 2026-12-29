@@ -1,6 +1,22 @@
 import type { en } from "./en";
 
 export const ru: Record<keyof typeof en, string> = {
+  "sync.title": "Синхронизация аналитики",
+  "sync.daily": "Ежедневно",
+  "sync.save": "Сохранить",
+  "sync.now": "Синхронизировать",
+  "sync.running": "Выполняется",
+  "sync.manual": "Вручную",
+  "sync.scheduled": "По расписанию",
+  "sync.attempt": "Последняя попытка",
+  "sync.collected": "Последние данные",
+  "sync.next": "Следующий запуск",
+  "sync.retry": "Повтор",
+  "sync.recorded": "Записано",
+  "sync.unavailable": "Недоступно",
+  "sync.failed": "Ошибки",
+  "sync.repos": "Репозитории",
+  "sync.metrics": "Метрики",
   "cadence.title": "Активность релизов",
   "cadence.days": "Дни по UTC",
   "cadence.count": "Опубликовано",

@@ -1,6 +1,22 @@
 import type { en } from "./en";
 
 export const de: Partial<Record<keyof typeof en, string>> = {
+  "sync.title": "Statistiken synchronisieren",
+  "sync.daily": "Täglich",
+  "sync.save": "Speichern",
+  "sync.now": "Jetzt starten",
+  "sync.running": "Läuft",
+  "sync.manual": "Manuell",
+  "sync.scheduled": "Geplant",
+  "sync.attempt": "Letzter Versuch",
+  "sync.collected": "Letzte Daten",
+  "sync.next": "Nächster Lauf",
+  "sync.retry": "Erneut",
+  "sync.recorded": "Gespeichert",
+  "sync.unavailable": "Nicht verfügbar",
+  "sync.failed": "Fehler",
+  "sync.repos": "Repositorys",
+  "sync.metrics": "Messwerte",
   "cadence.title": "Release-Aktivität",
   "cadence.days": "UTC-Tage",
   "cadence.count": "Veröffentlicht",
