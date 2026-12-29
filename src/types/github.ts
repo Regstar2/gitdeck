@@ -117,6 +117,8 @@ export interface SnapshotEntry {
 }
 
 export interface GhRepo {
+  starsMissing?: boolean;
+  forksMissing?: boolean;
   topics?: string[];
   id?: string | number;
   nameWithOwner: string;

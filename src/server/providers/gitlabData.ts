@@ -159,6 +159,8 @@ function normalizeRepo(project: GitLabProject): GhRepo {
       avatarUrl: project.namespace.avatar_url ?? undefined,
     },
     description: project.description,
+    ...(project.star_count == null && { starsMissing: true }),
+    ...(project.forks_count == null && { forksMissing: true }),
     stargazerCount: project.star_count ?? 0,
     forkCount: project.forks_count ?? 0,
     openIssueCount: project.open_issues_count ?? 0,

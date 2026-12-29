@@ -54,6 +54,10 @@ const reposStore = memoize<ReposResult>(TTL_MS, async (): Promise<ReposResult> =
     const repos = await measureProviderCall("repos", () => active.provider.listRepos(active.account, ownersResult.owners));
     try {
       await recordSnapshots(repos);
+    } catch {
+      // A failed refresh must not hide previously committed observations.
+    }
+    try {
       await attachHistory(repos);
     } catch {
       // Snapshot/history is best-effort.

@@ -189,6 +189,8 @@ function normalizeRepo(raw: ForgejoRepo): GhRepo {
     name: raw.name,
     owner: { login: raw.owner.login ?? raw.owner.username ?? "", avatarUrl: raw.owner.avatar_url },
     description: raw.description,
+    ...((raw.stars_count ?? raw.stargazers_count) == null && { starsMissing: true }),
+    ...(raw.forks_count == null && { forksMissing: true }),
     stargazerCount: raw.stars_count ?? raw.stargazers_count ?? 0,
     forkCount: raw.forks_count ?? 0,
     openIssueCount: raw.open_issues_count ?? 0,
