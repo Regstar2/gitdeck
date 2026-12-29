@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { sessionRevision, assertCurrent } from "./analyticsSession";
 import { normalize, type RawRun, type Report } from "../utils/actionRuns";
 import { presetRange, rangeBounds } from "../utils/closedIssues";
 import { getActive } from "./accountStore";
@@ -58,7 +58,7 @@ export async function actionRuns(ctx: RouteContext) {
   if (range.end !== ctx.url.searchParams.get("end")) return sendJson(ctx.res, 400, { ok: false });
   const account = await getActive();
   if (account?.providerKind !== "github") return sendJson(ctx.res, 403, { ok: false });
-  const key = JSON.stringify([account.id, createHash("sha256").update(account.accessToken).digest("hex"), repo, range]);
+  const key = JSON.stringify([account.id, sessionRevision(), repo, range]);
   const hit = cache.get(key);
   const { from, until } = rangeBounds(range)!;
   const data = hit && hit.expires > Date.now() ? hit.data :
@@ -66,6 +66,7 @@ export async function actionRuns(ctx: RouteContext) {
       headers: { Authorization: "Bearer " + account.accessToken }, signal: AbortSignal.timeout(15000)
     }));
   const current = await getActive();
+  assertCurrent();
   if (current?.id !== account.id || current.accessToken !== account.accessToken)
     return sendJson(ctx.res, 409, { ok: false });
   if (hit?.data !== data && !data.partial) {

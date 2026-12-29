@@ -1,3 +1,5 @@
+import { withAnalytics } from "./analyticsRoute";
+import { memoize } from "./analyticsSession";
 import type { GhRepo } from "../types/github";
 import { getReposCached } from "./dashboardData";
 import { AuthRequiredError, restApi } from "./githubClient";
@@ -168,8 +170,7 @@ async function mapWithConcurrency<T, R>(
   return results;
 }
 
-let cache: { value: CIHealthResult; expiresAt: number } | null = null;
-let inflight: Promise<CIHealthResult> | null = null;
+const ciStore = memoize(TTL_MS, build);
 
 async function build(): Promise<CIHealthResult> {
   const reposResult = await getReposCached(false);
@@ -202,20 +203,9 @@ async function build(): Promise<CIHealthResult> {
 }
 
 export function getCIHealthCached(forceFresh: boolean): Promise<CIHealthResult> {
-  if (!forceFresh && cache && cache.expiresAt > Date.now()) return Promise.resolve(cache.value);
-  if (inflight) return inflight;
-  inflight = (async () => {
-    try {
-      const value = await build();
-      if (value.ok) cache = { value, expiresAt: Date.now() + TTL_MS };
-      return value;
-    } finally {
-      inflight = null;
-    }
-  })();
-  return inflight;
+  return withAnalytics(() => ciStore.get(forceFresh));
 }
 
 export function invalidateCIHealthCache(): void {
-  cache = null;
+  ciStore.invalidate();
 }

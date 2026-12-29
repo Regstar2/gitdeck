@@ -107,19 +107,19 @@ function authHeaders(account: Account, extra?: Record<string, string>): Record<s
   };
 }
 
-const configCache = new Map<string, ProviderConfig>();
+const configCache = new WeakMap<Account, ProviderConfig>();
 
 async function resolveConfig(account: Account): Promise<ProviderConfig> {
-  const cached = configCache.get(account.providerConfigId);
+  const cached = configCache.get(account);
   if (cached) return cached;
   const cfg = await getProviderConfig(account.providerConfigId);
   if (!cfg) throw new Error(`Unknown provider config: ${account.providerConfigId}`);
-  configCache.set(account.providerConfigId, cfg);
+  configCache.set(account, cfg);
   return cfg;
 }
 
 function providerConfigOf(account: Account): ProviderConfig {
-  const cached = configCache.get(account.providerConfigId);
+  const cached = configCache.get(account);
   if (!cached) throw new Error(`Provider config for ${account.providerConfigId} not loaded`);
   return cached;
 }

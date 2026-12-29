@@ -1,5 +1,5 @@
 import { interpretUpstreamJson } from "../utils/upstreamResponse";
-import { getEtag, peek, setEtag, swr } from "./cache";
+import { cacheGeneration, getEtag, peek, setEtag, swr } from "./cache";
 import type {
   ApiError,
   CIHealthData,
@@ -31,13 +31,33 @@ export class AuthRequiredClientError extends Error {
   }
 }
 
+let selectedSession: string | null = null;
+
+export function selectSession(id: string | null) {
+  selectedSession = id;
+}
+
+export async function fetchForSession(url: string, init?: RequestInit) {
+  const headers = new Headers(init?.headers);
+  if (selectedSession) headers.set("X-Gitdeck-Session", selectedSession);
+  const response = await fetch(url, { cache: "no-store", ...init, headers });
+  const actual = response.headers.get("X-Gitdeck-Session");
+  if (selectedSession && ((actual && actual !== selectedSession) || response.status === 401 || response.status === 409)) {
+    window.dispatchEvent(new Event("gitdeck-session-changed"));
+    if (response.status !== 401) throw new DOMException("Account changed", "AbortError");
+  }
+  return response;
+}
+
 async function readJson<T>(url: string, init?: RequestInit, cacheKey?: string): Promise<T> {
+  const version = cacheGeneration();
   const headers = new Headers(init?.headers);
   if (cacheKey) {
     const prior = getEtag(cacheKey);
     if (prior) headers.set("If-None-Match", prior);
   }
-  const response = await fetch(url, { cache: "no-store", ...init, headers });
+  const response = await fetchForSession(url, { ...init, headers });
+  if (cacheKey && version !== cacheGeneration()) throw new DOMException("Account changed", "AbortError");
   if (response.status === 304 && cacheKey) {
     const cached = peek<T>(cacheKey);
     if (cached) return cached;
@@ -59,7 +79,7 @@ async function readJson<T>(url: string, init?: RequestInit, cacheKey?: string): 
   if (!response.ok || maybeError.ok === false) {
     throw new Error(maybeError.error || `Request failed: ${response.status}`);
   }
-  if (cacheKey) {
+  if (cacheKey && version === cacheGeneration()) {
     const newEtag = response.headers.get("ETag");
     if (newEtag) setEtag(cacheKey, newEtag);
   }
@@ -120,6 +140,7 @@ export function logoutAuth(): Promise<{ ok: true }> {
 }
 
 export interface AccountSummary {
+  sessionId?: string | null;
   id: string;
   providerKind: "github" | "forgejo" | "gitlab";
   providerConfigId: string;
@@ -142,6 +163,7 @@ export interface AccountSummary {
 }
 
 export interface AccountsList {
+  sessionId?: string | null;
   ok: true;
   accounts: AccountSummary[];
   activeId: string | null;

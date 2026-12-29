@@ -1,3 +1,5 @@
+import { withAnalytics } from "./analyticsRoute";
+import { currentSession, memoize } from "./analyticsSession";
 import type { GhIssue, GhPullRequest, GhRepo } from "../types/github";
 import { getActive as getActiveAccount } from "./accountStore";
 import { AuthRequiredError } from "./githubClient";
@@ -20,35 +22,6 @@ export type PullRequestsResult =
 
 const TTL_MS = 5 * 60 * 1000;
 
-interface Memoized<T extends { ok: boolean }> {
-  get(forceFresh: boolean): Promise<T>;
-  invalidate(): void;
-}
-
-function memoize<T extends { ok: boolean }>(ttlMs: number, fetcher: () => Promise<T>): Memoized<T> {
-  let cache: { value: T; expiresAt: number } | null = null;
-  let inflight: Promise<T> | null = null;
-  return {
-    async get(forceFresh: boolean): Promise<T> {
-      if (!forceFresh && cache && cache.expiresAt > Date.now()) return cache.value;
-      if (inflight) return inflight;
-      inflight = (async () => {
-        try {
-          const value = await fetcher();
-          if (value.ok) cache = { value, expiresAt: Date.now() + ttlMs };
-          return value;
-        } finally {
-          inflight = null;
-        }
-      })();
-      return inflight;
-    },
-    invalidate() {
-      cache = null;
-    },
-  };
-}
-
 function authFail(): { ok: false; error: string; needsAuth: true } {
   return { ok: false, error: "authentication required", needsAuth: true };
 }
@@ -58,6 +31,8 @@ function genericFail(error: unknown): { ok: false; error: string } {
 }
 
 async function resolveActive(): Promise<{ account: Account; provider: Provider } | null> {
+  const session = currentSession();
+  if (session) return session;
   const account = await getActiveAccount();
   if (!account) return null;
   const provider = await getProviderForAccount(account);
@@ -120,17 +95,17 @@ const pullRequestsStore = memoize<PullRequestsResult>(TTL_MS, async (): Promise<
 
 export function getReposCached(forceFresh: boolean): Promise<ReposResult> {
   if (forceFresh) ownersStore.invalidate();
-  return reposStore.get(forceFresh);
+  return withAnalytics(() => reposStore.get(forceFresh));
 }
 
 export function getIssuesCached(forceFresh: boolean): Promise<IssuesResult> {
   if (forceFresh) ownersStore.invalidate();
-  return issuesStore.get(forceFresh);
+  return withAnalytics(() => issuesStore.get(forceFresh));
 }
 
 export function getPullRequestsCached(forceFresh: boolean): Promise<PullRequestsResult> {
   if (forceFresh) ownersStore.invalidate();
-  return pullRequestsStore.get(forceFresh);
+  return withAnalytics(() => pullRequestsStore.get(forceFresh));
 }
 
 export function invalidateDataCache(): void {

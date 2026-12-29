@@ -5,6 +5,9 @@ interface CacheEntry<T> {
   expiresAt: number;
 }
 
+let generation = 0;
+export const cacheGeneration = () => generation;
+
 const store = new Map<string, CacheEntry<unknown>>();
 const inflight = new Map<string, Promise<unknown>>();
 const etagStore = new Map<string, string>();
@@ -40,6 +43,8 @@ export function set<T>(key: string, value: T, ttlMs = DEFAULT_TTL_MS): void {
 
 export function invalidate(key?: string): void {
   if (key === undefined) {
+    generation++;
+    inflight.clear();
     store.clear();
     etagStore.clear();
     return;
@@ -61,6 +66,7 @@ export function swr<T>(
   fetcher: (signal?: AbortSignal) => Promise<T>,
   options: SwrOptions = {},
 ): SwrResult<T> {
+  const version = generation;
   const { ttlMs = DEFAULT_TTL_MS, fresh = false, signal } = options;
   const cached = peek<T>(key);
 
@@ -75,7 +81,7 @@ export function swr<T>(
       // did not, retry with our own signal instead of inheriting the first caller's AbortError.
       const promise = existing.catch((error: unknown) => {
         const ownerAborted = error instanceof DOMException && error.name === "AbortError";
-        if (!ownerAborted || signal?.aborted) throw error;
+        if (version !== generation || !ownerAborted || signal?.aborted) throw error;
         return swr<T>(key, fetcher, options).promise;
       });
       return { cached, fresh: false, source: "inflight", promise };
@@ -89,7 +95,7 @@ export function swr<T>(
   async function runFetch(): Promise<T> {
     try {
       const value = await fetcher(signal);
-      if (signal?.aborted) throw new DOMException("The operation was aborted", "AbortError");
+      if (version !== generation || signal?.aborted) throw new DOMException("The operation was aborted", "AbortError");
       set(key, value, ttlMs);
       return value;
     } finally {

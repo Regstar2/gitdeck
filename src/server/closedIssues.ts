@@ -1,4 +1,4 @@
-import { createHash } from "node:crypto";
+import { sessionRevision, assertCurrent } from "./analyticsSession";
 import { rangeBounds, utcDay, type ClosedIssueGroup, type ClosedIssueRange, type ClosedIssueStatus } from "../utils/closedIssues";
 import { getActive } from "./accountStore";
 import { parseJsonBody, sendJson } from "./http";
@@ -112,8 +112,8 @@ export async function closedIssues(ctx: RouteContext) {
     if (account.providerKind !== "github") return sendJson(res, 400, { ok: false, unsupported: true });
     const version = generation;
     const names = [...new Set(body.repos.map(name => name.toLowerCase()))];
-    const credentialKey = createHash("sha256").update(account.accessToken).digest("hex");
-    const prefix = JSON.stringify([account.id, credentialKey, body.start, body.end]);
+    const revision = sessionRevision();
+    const prefix = JSON.stringify([account.id, revision, body.start, body.end]);
     const key = (name: string) => prefix + name;
     const groups = new Map<string, ClosedIssueGroup>();
     for (const name of names) {
@@ -123,6 +123,7 @@ export async function closedIssues(ctx: RouteContext) {
     const missing = names.filter(name => !groups.has(name));
     const fetched = await collectClosedIssues(missing, account.accessToken, range, controller.signal);
     const current = await getActive();
+    assertCurrent();
     controller.signal.throwIfAborted();
     if (generation !== version || current?.id !== account.id || current.accessToken !== account.accessToken) {
       return sendJson(res, 409, { ok: false });

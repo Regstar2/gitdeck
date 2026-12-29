@@ -1,3 +1,4 @@
+import { resolveSession } from "../analyticsRoute";
 import { invalidateInsights } from "../repoInsights";
 import { invalidateClosedIssues } from "../closedIssues";
 import { invalidateMilestones } from "../milestones";
@@ -76,10 +77,11 @@ async function summariseAccount(account: StoredAccount, activeId: string | null)
 async function list(ctx: RouteContext): Promise<void> {
   await initAccountStore();
   const all = await listAccountsStore();
-  const active = await getActiveAccount();
+  const session = await resolveSession().catch(() => null);
+  const active = session?.account ?? await getActiveAccount();
   const activeId = active?.id ?? null;
   const accounts = await Promise.all(all.map((account) => summariseAccount(account, activeId)));
-  sendJson(ctx.res, 200, { ok: true, accounts, activeId });
+  sendJson(ctx.res, 200, { ok: true, accounts, activeId, sessionId: session?.publicId ?? null });
 }
 
 async function activate(ctx: RouteContext): Promise<void> {

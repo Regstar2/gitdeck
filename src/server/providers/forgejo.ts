@@ -61,7 +61,7 @@ export class ForgejoProvider implements Provider {
         Authorization: `token ${token}`,
       },
     });
-    const identity = await readUpstreamJson<{
+    const identity = await readUpstreamJson<{ id?: number | string;
       login?: string;
       username?: string;
       avatar_url?: string;
@@ -72,6 +72,7 @@ export class ForgejoProvider implements Provider {
     const login = data.login ?? data.username ?? "";
     if (!login) throw new Error("Forgejo /user response missing login");
     return {
+      id: data.id,
       login,
       scope: null,
       avatarUrl: data.avatar_url ?? null,

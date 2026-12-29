@@ -178,12 +178,18 @@ function downloadJson(filename: string, rows: unknown[]) {
 type AuthState = "checking" | "anonymous" | "authenticated";
 
 export function App() {
+  const { active, loading } = useAccounts();
+  if (loading) return null;
+  return <AccountApp key={active?.sessionId ?? active?.id ?? "anonymous"} />;
+}
+
+function AccountApp() {
   const { t, language } = useI18n();
   const countText = (value: number, ready: boolean) => ready ? formatNumber(value) : t("common.loading");
   const projectsEnabled = useCapability("projects");
   const [milestoneRefresh, setMilestoneRefresh] = useState(0);
   const starsEnabled = useCapability("stargazerHistory");
-  const { active: activeAccount, loading: accountsLoading } = useAccounts();
+  const { active: activeAccount, loading: accountsLoading, refresh: refreshAccounts } = useAccounts();
   const activeAccountId = activeAccount?.id ?? null;
   const location = useLocation();
   const navigate = useNavigate();
@@ -274,7 +280,7 @@ export function App() {
   } = useDashboardData({
     authenticated: authState === "authenticated",
     accountsLoading,
-    accountKey: activeAccount ? JSON.stringify([activeAccount.providerKind, activeAccount.id]) : authLogin,
+    accountKey: activeAccount?.sessionId ?? null,
     tab,
     routeRepoName,
     repositoryDetail: repoDetailTab,
@@ -370,6 +376,7 @@ export function App() {
     resetData();
     try {
       await logoutAuth();
+      void refreshAccounts();
     } catch {
       // ignore — UI flips regardless
     }
@@ -736,6 +743,7 @@ export function App() {
     return (
       <AuthGate
         onAuthenticated={(login) => {
+          void refreshAccounts();
           setAuthLogin(login);
           setAuthState("authenticated");
         }}
