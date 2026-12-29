@@ -1,5 +1,26 @@
 # Gitdeck
 
+### Observed GitHub release downloads
+
+Fresh repository insights save normalized asset counters when release pagination
+finishes. Cache hits do not collect samples. Each verified GitHub scope and stable
+repository ID has a separate versioned JSON file ending in .downloads.json.
+Reads cover 400 UTC days. Writes prune older samples for that repository.
+Storage grows with refresh frequency and asset count. No scheduler is added.
+
+Server callers can use readDownloadHistory(repos, from, to) in a verified session
+with accessible repositories and inclusive UTC dates. Each inventory includes
+its lifetime cumulative count and the release and asset metadata at observation.
+The first complete inventory in range establishes the baseline. Subsequent
+observedIncrease values approximate changes between actual observation times.
+They include only comparable release and asset IDs. A measured zero means no
+counter movement. Null means nothing could be compared. Incomplete inventories
+never replace a baseline. New IDs, removals and resets have separate statuses.
+Repository and account sums cover only measured pairs within the range.
+Coverage reports compared pairs, all candidate rows including baselines,
+incomplete observations and repositories with measurements. Repositories can
+have different interval boundaries. No changes are allocated to individual days.
+
 ### Local analytics history
 
 Fresh repository responses supply six point-in-time gauges where supported:

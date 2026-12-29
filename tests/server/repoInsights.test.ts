@@ -2,6 +2,8 @@ import { expect, it, vi } from "vitest";
 import { getRepoInsightsCached } from "../../src/server/repoInsights";
 import { ghApiJson, restApiPaginate } from "../../src/server/githubClient";
 
+const save = vi.hoisted(() => vi.fn(async () => true));
+vi.mock("../../src/server/downloadHistory", () => ({ recordDownloads: save }));
 vi.mock("../../src/server/analyticsRoute", () => ({ withAnalytics: (job: () => unknown) => job() }));
 vi.mock("../../src/server/githubClient", () => ({ ghApiJson: vi.fn(), restApiPaginate: vi.fn() }));
 vi.mock("../../src/server/securityAlerts", () => ({
@@ -60,9 +62,12 @@ it("caches daily traffic and refreshes clones independently from failed views", 
     .mockRejectedValueOnce(new Error("network"));
   vi.mocked(restApiPaginate).mockResolvedValue({ ok: true, data: [] });
   expect(await insight()).toMatchObject({ viewDays: views, clonesError: "failed" });
+  const writes = save.mock.calls.length;
+  expect(save).toHaveBeenLastCalledWith(expect.anything(), expect.objectContaining({ complete: true, cumulative: 0 }));
   const calls = api.mock.calls.length;
   await getRepoInsightsCached(false);
   expect(api).toHaveBeenCalledTimes(calls);
+  expect(save).toHaveBeenCalledTimes(writes);
   api.mockResolvedValueOnce({ ok: false, status: 403, error: "private" })
     .mockResolvedValueOnce({ ok: true, data: { count: 0, uniques: 0, clones: [] } });
   expect(await insight()).toMatchObject({ viewsError: "denied", clonesCount: 0, cloneDays: [] });

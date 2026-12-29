@@ -10,7 +10,7 @@ export function snapshotKey(repo: Pick<GhRepo, "id" | "nameWithOwner">) {
   return repo.id != null ? "id:" + repo.id : "name:" + repo.nameWithOwner;
 }
 
-function stableKey(repo: GhRepo) {
+export function stableKey(repo: GhRepo) {
   if (typeof repo.id === "number" && (!Number.isSafeInteger(repo.id) || repo.id <= 0)) return;
   const key = snapshotKey(repo);
   if (/^id:[A-Za-z0-9_+=/-]+$/.test(key)) return key;
@@ -66,32 +66,39 @@ export async function recordSnapshots(repos: GhRepo[], observedAt: string, missi
   if (new Date(observedAt).toISOString() !== observedAt || date > today || date < firstDay(today))
     throw new RangeError("Invalid collection time");
   const result = collectionSummary(repos.length + missing, missing);
+  await updateHistoryFile(file, async () => {
+    const repositories = await load(new Date().toISOString().slice(0, 10));
+    for (const repo of repos) {
+      const key = stableKey(repo);
+      if (!key) {
+        result.repositories.unavailable++;
+        result.metrics.unavailable += names.length;
+        continue;
+      }
+      const totals = mergeDaily(repositories, key, observedAt, {
+        stars: repo.starsMissing ? null : repo.stargazerCount,
+        forks: repo.forksMissing ? null : repo.forkCount,
+        watchers: repo.subscriberCount, openIssues: repo.openIssueCount,
+        openPRs: repo.openPrCount, releases: repo.releaseTotal,
+      });
+      for (const status of ["recorded", "unavailable", "failed"] as const) {
+        result.metrics[status] += totals[status];
+        if (totals[status]) result.repositories[status]++;
+      }
+    }
+    return { version: 1, repositories };
+  });
+  return result;
+}
+
+export async function updateHistoryFile(file: string, update: () => Promise<unknown>) {
   await mkdir(DATA_DIR, { recursive: true, mode: 0o700 });
   // Exclusive creation serializes read/modify/rename across backend processes.
   const pending = file + ".pending";
   const handle = await acquire(pending);
   try {
     try {
-      const repositories = await load(new Date().toISOString().slice(0, 10));
-      for (const repo of repos) {
-        const key = stableKey(repo);
-        if (!key) {
-          result.repositories.unavailable++;
-          result.metrics.unavailable += names.length;
-          continue;
-        }
-        const totals = mergeDaily(repositories, key, observedAt, {
-          stars: repo.starsMissing ? null : repo.stargazerCount,
-          forks: repo.forksMissing ? null : repo.forkCount,
-          watchers: repo.subscriberCount, openIssues: repo.openIssueCount,
-          openPRs: repo.openPrCount, releases: repo.releaseTotal,
-        });
-        for (const status of ["recorded", "unavailable", "failed"] as const) {
-          result.metrics[status] += totals[status];
-          if (totals[status]) result.repositories[status]++;
-        }
-      }
-      await handle.writeFile(JSON.stringify({ version: 1, repositories }));
+      await handle.writeFile(JSON.stringify(await update()));
       await handle.sync();
     } finally {
       await handle.close();
@@ -99,7 +106,6 @@ export async function recordSnapshots(repos: GhRepo[], observedAt: string, missi
     await verifyPublication();
     assertCurrent();
     await rename(pending, file);
-    return result;
   } catch (error) {
     await unlink(pending).catch(() => undefined);
     throw error;
