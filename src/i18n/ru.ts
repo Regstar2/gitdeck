@@ -43,6 +43,8 @@ export const ru: Record<keyof typeof en, string> = {
   "analytics.stale": "Устаревшие данные",
   "analytics.unsupported": "Только GitHub",
   "analytics.subscribers": "Подписчики",
+  "ranking.title": "Сравнение репозиториев",
+  "ranking.metric": "Показатель",
   "analytics.net": "Изменение между снимками",
   "analytics.lifetime": "За всё время",
   "analytics.auth": "Войдите снова",

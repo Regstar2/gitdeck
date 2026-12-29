@@ -43,6 +43,8 @@ export const zh: Partial<Record<keyof typeof en, string>> = {
   "analytics.stale": "数据已过期",
   "analytics.unsupported": "仅 GitHub",
   "analytics.subscribers": "关注者",
+  "ranking.title": "比较仓库",
+  "ranking.metric": "指标",
   "analytics.net": "快照间的净变化",
   "analytics.lifetime": "全部时间",
   "analytics.auth": "请重新登录",
