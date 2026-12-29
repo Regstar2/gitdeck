@@ -1,3 +1,5 @@
+import { recordTraffic, readTrafficHistory } from "./trafficHistory";
+import { range } from "../utils/history";
 import { inventory } from "../utils/downloadHistory";
 import { recordDownloads } from "./downloadHistory";
 import { withAnalytics } from "./analyticsRoute";
@@ -14,14 +16,29 @@ import { sendJsonCacheable } from "./http";
 
 import { downloads, windowTotal, type ReleaseInput } from "../utils/downloads";
 
+function timed<T>(result: T) {
+  return { result, time: new Date().toISOString() };
+}
+
 async function fetchInsightForRepo(repo: GhRepo, issues: GhIssue[], includeClones: boolean): Promise<RepoInsight> {
-  const [views, { releases, observedAt }, security, clones] = await Promise.all([
-    metricRequest(ghApiJson(`/repos/${repo.nameWithOwner}/traffic/views`)),
+  const [{ result: views, time }, { releases, observedAt }, security, cloneResponse] = await Promise.all([
+    metricRequest(ghApiJson(`/repos/${repo.nameWithOwner}/traffic/views`)).then(timed),
     metricRequest(restApiPaginate<ReleaseInput>(`/repos/${repo.nameWithOwner}/releases?per_page=100`))
       .then(releases => ({ releases, observedAt: new Date().toISOString() })),
     fetchRepoSecuritySummary(repo.nameWithOwner).catch(() => ({ totalOpen: 0, unavailable: true })),
-    includeClones ? metricRequest(ghApiJson(`/repos/${repo.nameWithOwner}/traffic/clones`)) : null,
+    includeClones ? metricRequest(ghApiJson(`/repos/${repo.nameWithOwner}/traffic/clones`)).then(timed) : null,
   ]);
+  const clones = cloneResponse?.result;
+  try {
+    await recordTraffic(repo, {
+      views: views.ok ? { points: (views.data as { views?: unknown } | null)?.views, observedAt: time } : undefined,
+      clones: cloneResponse && clones?.ok
+        ? { points: (clones.data as { clones?: unknown } | null)?.clones, observedAt: cloneResponse.time } : undefined,
+    });
+  } catch (error) {
+    if (error instanceof AccountChanged) throw error;
+    console.warn("Could not save traffic history");
+  }
   const stats = releases.ok ? downloads(releases.data) : null;
   try {
     await recordDownloads(repo, inventory(stats, observedAt));
@@ -109,6 +126,25 @@ export async function handleRepoInsights(req: IncomingMessage, res: ServerRespon
   }
   const fresh = u.searchParams.get("fresh") === "1";
   const requestedRepos = new Set(u.searchParams.getAll("repo").filter(Boolean));
+  if (u.searchParams.get("history") === "traffic") {
+    const from = u.searchParams.get("from") ?? "";
+    const to = u.searchParams.get("to") ?? "";
+    try {
+      range([], from, to);
+      if (requestedRepos.size !== 1 || to > new Date().toISOString().slice(0, 10)) throw new RangeError();
+    } catch {
+      return sendJsonCacheable(req, res, 400, { ok: false, error: "Invalid repository or UTC range" });
+    }
+    const result = await withAnalytics(async () => {
+      const repos = await getReposCached(false);
+      if (!repos.ok) return repos;
+      const repo = repos.repos.find(item => requestedRepos.has(item.nameWithOwner));
+      if (!repo) return null;
+      return { ok: true, history: await readTrafficHistory(repo, from, to) };
+    });
+    if (version !== generation) return sendJsonCacheable(req, res, 409, { ok: false, error: "Account changed" });
+    return sendJsonCacheable(req, res, result ? (result.ok ? 200 : 500) : 404, result ?? { ok: false });
+  }
   const payload = requestedRepos.size
     ? await buildRepoInsights(fresh, requestedRepos)
     : await getRepoInsightsCached(fresh);
