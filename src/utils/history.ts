@@ -2,6 +2,7 @@ export const retentionDays = 400;
 const dayMs = 86400000;
 
 export interface Observation {
+  metrics?: Metrics;
   date: string;
   observedAt: string | null;
   stars: number | null;
@@ -72,7 +73,7 @@ export function decode(input: unknown, legacy: boolean, today: string): History 
         else {
           const list = history[key] ??= [];
           if (list.length && list[list.length - 1].date >= row.date) throw new Error("Invalid day order");
-          list.push({ date: row.date, observedAt, stars, forks });
+          list.push({ date: row.date, observedAt, stars, forks, ...(row.metrics === undefined ? {} : { metrics: validateMetrics(row.metrics, row.date) }) });
         }
       } catch (error) {
         if (!legacy) throw error;
@@ -80,4 +81,65 @@ export function decode(input: unknown, legacy: boolean, today: string): History 
     }
   }
   return history;
+}
+
+export const names = ["stars", "forks", "watchers", "openIssues", "openPRs", "releases"] as const;
+type Name = typeof names[number];
+type Metric = {
+  definition: string;
+  attemptedAt: string;
+  status: "recorded" | "unavailable" | "failed";
+  value: number | null;
+  observedAt: string | null;
+};
+type Metrics = Record<Name, Metric>;
+const definition = (name: Name) => "provider.listRepos.gauge." + name + ".v1";
+
+function validateMetrics(input: Metrics, date: string) {
+  const metrics = {} as Metrics;
+  for (const name of names) {
+    const { attemptedAt, status, value, observedAt, definition: id } = input[name];
+    const valid = (t: string) => new Date(t).toISOString() === t && t.startsWith(date);
+    if (!valid(attemptedAt) || id !== definition(name) ||
+        !["recorded", "failed", "unavailable"].includes(status) ||
+        count(value) !== value || (value === null && observedAt !== null) ||
+        (observedAt !== null && (!valid(observedAt) || observedAt > attemptedAt)) ||
+        (status === "recorded" && (value === null || observedAt !== attemptedAt))) {
+      throw new Error("Invalid daily metric");
+    }
+    metrics[name] = { definition: id, attemptedAt, status, value, observedAt };
+  }
+  return metrics;
+}
+
+export function mergeDaily(history: History, key: string, time: string,
+    values: Record<Name, number | undefined | null>) {
+  const date = time.slice(0, 10);
+  const old = history[key]?.find(row => row.date === date);
+  const metrics = {} as Metrics;
+  const result = { recorded: 0, unavailable: 0, failed: 0 };
+  for (const name of names) {
+    const previous = old?.metrics?.[name];
+    const legacy = name === "stars" || name === "forks" ? old?.[name] : null;
+    let value = previous?.value ?? legacy ?? null;
+    let observedAt = previous ? previous.observedAt : value === null ? null : old?.observedAt ?? null;
+    let status: Metric["status"] = "unavailable";
+    try {
+      const sample = count(values[name]);
+      if (sample !== null && time >= (observedAt ?? "")) {
+        value = sample;
+        observedAt = time;
+        status = "recorded";
+      }
+    } catch {
+      status = "failed";
+    }
+    result[status]++;
+    const later = previous && previous.attemptedAt > time;
+    metrics[name] = { definition: definition(name), value, observedAt,
+      status: later ? previous.status : status, attemptedAt: later ? previous.attemptedAt : time };
+  }
+  upsert(history, key, { date, observedAt: old?.observedAt && old.observedAt > time ? old.observedAt : time,
+    stars: metrics.stars.value, forks: metrics.forks.value, metrics });
+  return result;
 }

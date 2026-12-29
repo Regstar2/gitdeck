@@ -163,7 +163,7 @@ function normalizeRepo(project: GitLabProject): GhRepo {
     ...(project.forks_count == null && { forksMissing: true }),
     stargazerCount: project.star_count ?? 0,
     forkCount: project.forks_count ?? 0,
-    openIssueCount: project.open_issues_count ?? 0,
+    openIssueCount: project.open_issues_count ?? undefined,
     primaryLanguage: null,
     updatedAt: project.last_activity_at,
     pushedAt: project.last_activity_at,

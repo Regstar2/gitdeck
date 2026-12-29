@@ -2,7 +2,17 @@
 
 ### Local analytics history
 
-On a successful repository refresh Gitdeck stores point-in-time stars and forks in
+Fresh repository responses supply six point-in-time gauges where supported:
+stars, forks, subscribers, open issues, open pull requests and visible releases.
+Each UTC day keeps the latest successful value and observation time per metric,
+plus the latest attempt and status. Missing values never imply zero. Cached
+dashboard reads do not write samples. Rolling activity, reactions and CI
+windows are excluded because they do not represent daily observations.
+
+Server jobs can call `collectDailySnapshots(ids)` with 1–100 stable IDs. The
+active provider lists accessible repositories once and only matching IDs
+are persisted. Repository status totals overlap for partial results.
+No scheduler runs automatically. Gitdeck stores the observations in
 `~/.gitdeck/snapshots.<scope>.history.json`. The scope hashes the provider, instance
 and verified principal ID. Version 1 groups daily rows by stable repository ID.
 The source window is a single instant (`observedAt` in UTC, null for day-only
