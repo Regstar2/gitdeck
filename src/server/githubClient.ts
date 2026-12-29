@@ -1,3 +1,4 @@
+import { providerRead, pageRead, partial } from "./syncBudget";
 import { getActiveToken } from "./authProvider";
 import { readUpstreamJson, requireUpstreamJson } from "./upstream";
 
@@ -39,7 +40,7 @@ export async function gql<T>(query: string, variables: Record<string, unknown>):
 }
 
 export async function gqlWithToken<T>(token: string, query: string, variables: Record<string, unknown>): Promise<T> {
-  const response = await fetch(GRAPHQL_URL, {
+  const response = await providerRead(GRAPHQL_URL, {
     method: "POST",
     headers: {
       Authorization: `Bearer ${token}`,
@@ -47,7 +48,7 @@ export async function gqlWithToken<T>(token: string, query: string, variables: R
       "User-Agent": USER_AGENT,
     },
     body: JSON.stringify({ query, variables }),
-  });
+  }, /^\s*(?:query\b|\{)/.test(query));
   if (response.status === 401) throw new AuthRequiredError();
   const json = await requireUpstreamJson<{ data?: T; errors?: { message: string }[] } | null>(SERVICE, response);
   if (json?.errors?.length) throw new Error(json.errors.map((error) => error.message).join("; "));
@@ -74,7 +75,7 @@ export async function restApi<T = unknown>(path: string): Promise<RestResult<T>>
     }
     throw error;
   }
-  const response = await fetch(buildUrl(path), { headers: authHeaders(token) });
+  const response = await pageRead(buildUrl(path), API_ROOT, { headers: authHeaders(token) });
   if (response.status === 204) return { ok: true, data: null as T };
   const result = await readUpstreamJson<T>(SERVICE, response);
   return result.ok ? { ok: true, data: result.data } : { ok: false, error: result.error, status: result.status };
@@ -103,13 +104,17 @@ export async function restApiPaginate<T = unknown>(path: string): Promise<RestRe
   let nextUrl: string | null = buildUrl(path);
   const visited = new Set<string>();
   while (nextUrl) {
-    if (visited.has(nextUrl)) return { ok: false, error: "Repeated pagination link", status: 502 };
+    if (visited.size >= 100 || visited.has(nextUrl)) { partial(); return { ok: false, error: "Incomplete pagination", status: 502 }; }
     visited.add(nextUrl);
-    const response: Response = await fetch(nextUrl, { headers: authHeaders(token) });
+    const response: Response = await pageRead(nextUrl, API_ROOT, { headers: authHeaders(token) });
     const result = await readUpstreamJson<unknown>(SERVICE, response);
-    if (!result.ok) return { ok: false, error: result.error, status: result.status };
+    if (!result.ok) {
+      partial();
+      return { ok: false, error: "Incomplete pagination", status: result.status };
+    }
     const page = result.data;
     if (path.includes("/releases?") && !Array.isArray(page)) {
+      partial();
       return { ok: false, error: "Invalid release page", status: 502 };
     }
     if (page == null) {

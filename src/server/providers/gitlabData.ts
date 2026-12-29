@@ -1,3 +1,4 @@
+import { providerRead, partial } from "../syncBudget";
 import type {
   GhIssue,
   GhNotification,
@@ -119,7 +120,7 @@ function headers(account: Account, config: ProviderConfig): Record<string, strin
 
 async function rest<T>(account: Account, config: ProviderConfig, path: string, init?: RequestInit): Promise<RestResult<T>> {
   const url = path.startsWith("http") ? path : `${config.baseUrl}${path.startsWith("/") ? path : `/${path}`}`;
-  const response = await fetch(url, {
+  const response = await providerRead(url, {
     ...init,
     headers: { ...headers(account, config), ...((init?.headers as Record<string, string>) ?? {}) },
   });
@@ -134,6 +135,7 @@ async function paginate<T>(account: Account, config: ProviderConfig, path: strin
     if (!result.ok) return result;
     collected.push(...result.data);
     if (result.data.length < 100) break;
+    if (page === maxPages) partial();
   }
   return { ok: true, status: 200, data: collected };
 }

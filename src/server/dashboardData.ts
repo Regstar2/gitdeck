@@ -1,3 +1,4 @@
+import { runCollection, checkScope, budget } from "./syncBudget";
 import { withAnalytics } from "./analyticsRoute";
 import { currentSession, memoize } from "./analyticsSession";
 import type { GhIssue, GhPullRequest, GhRepo } from "../types/github";
@@ -121,11 +122,11 @@ export function invalidateDataCache(): void {
 }
 
 // Only IDs resolved through the active provider can enter the scoped history.
-export function collectDailySnapshots(ids: readonly (string | number)[]) {
+export function collectDailySnapshots(ids: readonly (string | number)[], signal = new AbortController().signal) {
   const keys = new Set(ids.map(id => "id:" + id));
   const requested = keys.size;
   if (!keys.size || ids.length > 100) throw new RangeError("Select 1 to 100 repositories");
-  return withAnalytics(async () => {
+  return withAnalytics(() => runCollection(signal, async () => {
     const active = currentSession();
     if (!active) throw new Error("Cannot verify account");
     try {
@@ -133,11 +134,16 @@ export function collectDailySnapshots(ids: readonly (string | number)[]) {
       if (!owners.ok) return collectionSummary(keys.size, keys.size);
       const repos = await measureProviderCall("repos", () =>
         active.provider.listRepos(active.account, owners.owners));
+      checkScope();
       const observedAt = new Date().toISOString();
       const selected = repos.filter(repo => keys.delete(snapshotKey(repo)));
       return await recordSnapshots(selected, observedAt, keys.size);
     } catch {
       return collectionSummary(requested, requested);
     }
-  });
+  }));
+}
+
+export function syncStatus() {
+  return withAnalytics(async () => budget().status());
 }

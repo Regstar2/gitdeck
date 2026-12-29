@@ -1,3 +1,4 @@
+import { providerRead, partial } from "../syncBudget";
 import { readTopics, type TopicConnection } from "../../utils/topics";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
@@ -247,7 +248,7 @@ export class GitHubProvider implements Provider {
 
   private async restGet<T>(account: Account, path: string): Promise<{ ok: true; data: T; status: number } | { ok: false; status: number; error: string }> {
     const url = path.startsWith("http") ? path : `${this.config.baseUrl}${path.startsWith("/") ? path : `/${path}`}`;
-    const response = await fetch(url, { headers: this.restHeaders(account) });
+    const response = await providerRead(url, { headers: this.restHeaders(account) });
     if (response.status === 204) return { ok: true, data: null as T, status: 204 };
     const text = await response.text();
     if (!response.ok) return { ok: false, status: response.status, error: text || `HTTP ${response.status}` };
@@ -262,7 +263,7 @@ export class GitHubProvider implements Provider {
     options?: { tolerateErrors?: boolean },
   ): Promise<T> {
     const url = this.config.graphqlUrl ?? `${this.config.baseUrl}/graphql`;
-    const response = await fetch(url, {
+    const response = await providerRead(url, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${account.accessToken}`,
@@ -270,7 +271,7 @@ export class GitHubProvider implements Provider {
         "User-Agent": this.config.userAgent,
       },
       body: JSON.stringify({ query, variables }),
-    });
+    }, true);
     if (response.status === 401) throw new GitHubAuthRequiredError();
     if (response.status === 403 || response.status === 429) {
       const text = await response.text();
@@ -342,13 +343,14 @@ export class GitHubProvider implements Provider {
         try {
           data = await this.gqlCall<RepoListResponse>(account, query, { owner, cursor });
           break;
-        } catch {
+        } catch (error) {
+          if (!/undefinedField|cannot query field|doesn.t exist/i.test(String(error))) break;
           // A partial page must not erase already collected repositories.
         }
       }
-      if (!data) return collected;
+      if (!data) { partial(); return collected; }
       const owned = data.repositoryOwner?.repositories;
-      if (!owned) return collected;
+      if (!owned) { partial(); return collected; }
       for (const node of owned.nodes) {
         collected.push({
           id: node.id,
@@ -377,7 +379,7 @@ export class GitHubProvider implements Provider {
       }
       if (!owned.pageInfo.hasNextPage) break;
       cursor = owned.pageInfo.endCursor;
-      if (!cursor) break;
+      if (!cursor || page === 9) { partial(); break; }
     }
     return collected;
   }
