@@ -1,6 +1,13 @@
 import type { en } from "./en";
 
 export const zh: Partial<Record<keyof typeof en, string>> = {
+  "cadence.title": "发布活动",
+  "cadence.days": "UTC 天数",
+  "cadence.count": "发布次数",
+  "cadence.latest": "最近发布 (UTC)",
+  "cadence.age": "距今天数",
+  "cadence.gap": "平均间隔（天）",
+  "cadence.scope": "仅统计所选时段内的发布。合计汇总所有仓库，至少发布两次才能计算平均间隔。",
   "activity.title": "开发活动",
   "activity.commits": "默认分支提交",
   "activity.issues": "新建议题",

@@ -1,5 +1,15 @@
 # Gitdeck
 
+### Release activity
+
+Choose the last 7, 30, 90 or 365 UTC days including today and filter by
+release type. Only published GitHub releases count. Drafts and bare tags
+are excluded. The chart shows daily counts. Age is measured in full days
+since the latest matching publication. The mean gap uses consecutive
+publication times within the window, pooled across repositories for the
+total. Incomplete histories contribute only observed releases. Unavailable
+repositories are excluded and flagged. These metrics do not affect health.
+
 ### Development activity
 
 Expand Development activity for the filtered GitHub repositories or choose one.

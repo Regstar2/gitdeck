@@ -1,4 +1,11 @@
 export const en = {
+  "cadence.title": "Release activity",
+  "cadence.days": "UTC days",
+  "cadence.count": "Published",
+  "cadence.latest": "Latest (UTC)",
+  "cadence.age": "Days since",
+  "cadence.gap": "Mean gap (days)",
+  "cadence.scope": "Only publications in the selected window count. The total combines all repositories. A mean gap requires two releases.",
   "activity.title": "Development activity",
   "activity.commits": "Default branch commits",
   "activity.issues": "Issues opened",

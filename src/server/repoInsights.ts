@@ -42,7 +42,7 @@ async function fetchInsightForRepo(repo: GhRepo, issues: GhIssue[], includeClone
   const cloneData = clones?.ok
     ? clones.data as { count?: number; uniques?: number; clones?: TrafficPoint[] } | null : null;
   return {
-    ...insight, releaseRows: stats?.releases,
+    ...insight, releaseRows: stats?.releases, releaseHistoryComplete: stats?.historyComplete,
     viewDays: viewData?.views, cloneDays: cloneData?.clones,
     clonesCount: cloneData?.count ?? null, clonesUniques: cloneData?.uniques ?? null,
     clonesError: clones && !clones.ok ? clones.error : null,

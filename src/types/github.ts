@@ -412,6 +412,7 @@ export interface RepoInsight {
   forksDelta: number | null;
   releaseCount: number | null;
   totalDownloads: number | null;
+  releaseHistoryComplete?: boolean;
   releaseRows?: ReturnType<typeof import("../utils/downloads").downloads>["releases"];
   recentDownloads: number | null;
   viewsCount: number | null;
