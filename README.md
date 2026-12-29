@@ -1,5 +1,29 @@
 # Gitdeck
 
+### Comparison CSV
+
+Choose a GitHub ranking metric. Export includes checked rows in table order,
+or all filtered rows when none are checked. The button shows the row scope
+and repository count. The browser builds the file locally from loaded values.
+
+UTF-8 with BOM, comma delimiter, CRLF records. Text is quoted with doubled
+quotes. Formula-like text gets a leading apostrophe, including after invisible
+prefixes. Columns in order:
+
+- provider (github), repository (owner/name), metric (ranking key),
+  value (numeric), unit (count).
+- period, period_start, period_end. Snapshot and lifetime have no bounds.
+  UTC days are inclusive (14 for traffic, 30 for runs, releases and commits).
+  Rolling reactions use exact UTC timestamps. History rows (stars_change,
+  forks_change) contain the signed difference between first and last known
+  snapshots and their dates. Missing bounds remain blank.
+- observed_at is the UTC source snapshot time or query reference time for
+  runs, commits and reactions. Cached results can be older.
+- status is complete, partial (known subtotal) or unavailable (blank value).
+  Zero is explicit. Coverage describes the ranking count, not the presence
+  of every daily sample. Provider limits still apply, including the first
+  ten repositories for reactions. Export does not retry missing data.
+
 ### GitHub Actions analytics
 
 Expand GitHub Actions to query the selected repositories sequentially for
