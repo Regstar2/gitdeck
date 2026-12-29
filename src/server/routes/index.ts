@@ -1,3 +1,4 @@
+import { actionRuns } from "../actionRuns";
 import { activity } from "../activity";
 import { collectReactions } from "../reactions";
 import { requireRepo } from "./shared";
@@ -17,6 +18,7 @@ export function registerApiRoutes(router: AppRouter): void {
   registerDashboardRoutes(router);
   registerRepositoryRoutes(router);
   registerMentionRoutes(router);
+  router.get("/api/action-runs", actionRuns);
   router.get("/api/activity", activity);
   router.get("/api/reactions", async ctx => {
     const repo = requireRepo(ctx);
