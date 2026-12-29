@@ -1,5 +1,21 @@
 # Gitdeck
 
+### GitHub Actions analytics
+
+Expand GitHub Actions to query the selected repositories sequentially for
+7, 30 or 90 UTC days including today. Each repository and run ID counts once
+on its creation date, using the latest known attempt. The success rate divides
+completed successes by completed successes plus failures. A dash means no
+denominator or unavailable data. Skips and timeouts fall under Other.
+Expand a repository and workflow to open individual runs.
+
+Totals include only returned data. GitHub retention and deletions can hide
+older runs. An asterisk flags incomplete coverage, including the 1,000-run
+cap per repository. Workflow state is checked for empty periods using the
+first 100 workflows. If no active workflow appears and more pages exist,
+the state is unknown. Complete results are cached for five minutes.
+No duration is inferred from the last update time.
+
 ### Release activity
 
 Choose the last 7, 30, 90 or 365 UTC days including today and filter by

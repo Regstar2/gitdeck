@@ -350,3 +350,8 @@ export function fetchActivity(repo: string, days: number, end: string, signal: A
   const query = new URLSearchParams({ repo, days: String(days), end });
   return readJson<{ data: import("../utils/activity").Activity }>(`/api/activity?${query}`, { signal });
 }
+
+export function fetchActionRuns(repo: string, days: number, end: string, signal: AbortSignal) {
+  const query = new URLSearchParams({ repo, days: String(days), end });
+  return readJson<{ data: import("../utils/actionRuns").Report }>(`/api/action-runs?${query}`, { signal });
+}
