@@ -41,6 +41,8 @@ export const en = {
   "analytics.stale": "Cached · outdated",
   "analytics.unsupported": "GitHub only",
   "analytics.subscribers": "Watchers",
+  "ranking.title": "Compare repositories",
+  "ranking.metric": "Metric",
   "analytics.net": "Net change between snapshots",
   "analytics.lifetime": "All time",
   "analytics.auth": "Sign in again",

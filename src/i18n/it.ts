@@ -43,6 +43,8 @@ export const it: Record<keyof typeof en, string> = {
   "analytics.stale": "Dati obsoleti",
   "analytics.unsupported": "Solo GitHub",
   "analytics.subscribers": "Osservatori",
+  "ranking.title": "Confronta repository",
+  "ranking.metric": "Metrica",
   "analytics.net": "Variazione netta tra rilevazioni",
   "analytics.lifetime": "Da sempre",
   "analytics.auth": "Accedi di nuovo",

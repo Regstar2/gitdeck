@@ -1,3 +1,4 @@
+import { Ranking } from "./Ranking";
 import { ActionRuns } from "./ActionRuns";
 import { ActivityDetails } from "./ActivityDetails";
 import { ReactionDetails } from "./ReactionDetails";
@@ -57,6 +58,7 @@ export function AnalyticsSummary(props: {
         </div>;
       })}
     </section>
+    {props.github && !props.loading && <Ranking {...props} rows={rows} />}
     {props.github && <details>
       <summary>{t("repoDetails.stars")} · {t("repoDetails.forks")} · {t("analytics.subscribers")}</summary>
       <p>{t("analytics.net")} · {change(rows)}</p>

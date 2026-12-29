@@ -43,6 +43,8 @@ export const de: Partial<Record<keyof typeof en, string>> = {
   "analytics.stale": "Veraltet",
   "analytics.unsupported": "Nur GitHub",
   "analytics.subscribers": "Beobachter",
+  "ranking.title": "Repositorys vergleichen",
+  "ranking.metric": "Kennzahl",
   "analytics.net": "Nettoänderung zwischen Aufnahmen",
   "analytics.lifetime": "Gesamtzeit",
   "analytics.auth": "Erneut anmelden",
