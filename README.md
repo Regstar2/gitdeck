@@ -1,5 +1,19 @@
 # Gitdeck
 
+### Daily GitHub traffic archive
+
+Fresh repository insights archive the views and clones requested by that refresh.
+Each account and stable repository ID has its own versioned .traffic.json file.
+The server retains 400 UTC days and prunes on write. No additional polling is scheduled.
+
+GET /api/repo-insights?history=traffic&repo=OWNER/NAME&from=YYYY-MM-DD&to=YYYY-MM-DD
+returns inclusive views and clones series for one accessible repository. Each
+total covers known counts only, including provisional days. Earliest and latest
+refer to the requested range. A partial day stays partial until refreshed after
+midnight UTC. Missing counts remain null, with outside-window indicating dates
+before the rolling 14-day window. Daily uniques belong only to that repository
+and day. They cannot be added to estimate distinct people across days or repos.
+
 ### Observed GitHub release downloads
 
 Fresh repository insights save normalized asset counters when release pagination

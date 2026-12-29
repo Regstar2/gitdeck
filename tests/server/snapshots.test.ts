@@ -1,3 +1,4 @@
+import { readTrafficHistory, recordTraffic } from "../../src/server/trafficHistory";
 import { inventory } from "../../src/utils/downloadHistory";
 import { downloads } from "../../src/utils/downloads";
 import { readDownloadHistory, recordDownloads } from "../../src/server/downloadHistory";
@@ -112,5 +113,22 @@ it("isolates download histories and deduplicates concurrent same-time writes", a
     expect(result).toMatchObject({ observedIncrease: 20, requestedRepositories: 3, measuredRepositories: 2 });
     expect(result.repositories[0].intervals).toHaveLength(2);
     expect((await readDownloadHistory([repo()], today, today)).observedIncrease).toBeNull();
+  });
+});
+
+it("isolates traffic and keeps valid buckets through independent failures", async () => {
+  const observedAt = new Date().toISOString();
+  const sample = { observedAt, points: [{ timestamp: yesterday + "T00:00:00Z", count: 4, uniques: 2 }] };
+  await session("a", async () => {
+    await recordTraffic(repo(), { views: sample });
+    await recordTraffic(repo(), { clones: sample, views: { observedAt, points: [] } });
+    await recordTraffic(repo(), {});
+    const result = await readTrafficHistory(repo(), yesterday, today);
+    expect(result.views.total).toBe(4);
+    expect(result.clones.total).toBe(4);
+    expect((await readTrafficHistory(repo(2), yesterday, today)).views.total).toBeNull();
+  });
+  await session("b", async () => {
+    expect((await readTrafficHistory(repo(), yesterday, today)).clones.total).toBeNull();
   });
 });
