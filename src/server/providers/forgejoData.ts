@@ -1,3 +1,4 @@
+import { providerRead, partial, pageRead } from "../syncBudget";
 import type {
   GhIssue,
   GhNotification,
@@ -137,7 +138,7 @@ async function rest<T>(account: Account, path: string, init?: RequestInit): Prom
   await resolveConfig(account);
   const config = providerConfigOf(account);
   const url = path.startsWith("http") ? path : `${config.baseUrl}${path.startsWith("/") ? path : `/${path}`}`;
-  const response = await fetch(url, {
+  const response = await providerRead(url, {
     ...init,
     headers: { ...authHeaders(account), ...((init?.headers as Record<string, string>) ?? {}) },
   });
@@ -164,7 +165,7 @@ async function restPaginate<T>(account: Account, path: string, perPage = 50, max
   let url: string | null = initialUrl;
   let pages = 0;
   while (url && pages < maxPages) {
-    const response = await fetch(url, { headers: authHeaders(account) });
+    const response = await pageRead(url, config.baseUrl, { headers: authHeaders(account) });
     const text = await response.text();
     if (!response.ok) return { ok: false, status: response.status, error: text || `HTTP ${response.status}` };
     let page: unknown;
@@ -179,6 +180,7 @@ async function restPaginate<T>(account: Account, path: string, perPage = 50, max
     url = parseNextLink(link);
     pages += 1;
   }
+  if (url) partial();
   return { ok: true, status: 200, data: collected };
 }
 

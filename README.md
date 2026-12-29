@@ -1,5 +1,20 @@
 # Gitdeck
 
+### Synchronization limits
+
+Server jobs can pass an AbortSignal as the second argument to collectDailySnapshots.
+Concurrent collectors for a verified scope are rejected. Call syncStatus() in that
+session for the last repository coverage, incomplete flag, running state, failure
+category and retryAt (Unix milliseconds or null). State is local to the process.
+Identity verification precedes this budget. A fresh snapshot uses a new inventory
+and can reuse cached owners. Re-run incomplete observations after the pause.
+
+Scoped reads share six slots. Background work can use two slots and starts only
+below 90 reads in a rolling minute. Foreground reads take priority up to 600
+shared attempts per minute. Provider cooldowns override these ceilings.
+Network failures and transient HTTP errors get up to two retries with jitter.
+GitHub release pagination stops after 100 pages and rejects incomplete inventories.
+
 ### Daily GitHub traffic archive
 
 Fresh repository insights archive the views and clones requested by that refresh.
