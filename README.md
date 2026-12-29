@@ -1,5 +1,36 @@
 # Gitdeck
 
+### Local analytics history
+
+On a successful repository refresh Gitdeck stores point-in-time stars and forks in
+`~/.gitdeck/snapshots.<scope>.history.json`. The scope hashes the provider, instance
+and verified principal ID. Version 1 groups daily rows by stable repository ID.
+The source window is a single instant (`observedAt` in UTC, null for day-only
+imports). Each metric covers one observation when numeric, including zero.
+Null means unavailable. Absent days have no sample. Charts show the last 30
+complete pairs. No background collection or interpolation occurs.
+
+The server reads up to 400 inclusive UTC days and prunes older rows on the
+next successful write for that scope. At most 400 rows per repository are
+retained independently of response cache expiration. JSON works on Node 20
+without a database driver. Each refresh reads and replaces the scope file,
+temporarily requiring space for two copies. New files request mode 0600 and
+new directories 0700. On Windows protect the user profile with its ACL.
+
+On first write only, scoped snapshots with stable IDs are imported. Original
+files remain unchanged for recovery. Unscoped snapshots.json, name keys and
+malformed records are excluded. Earlier providers may have reported missing
+values as zero. For recovery stop all backends before repairing a copy.
+A leftover .pending file after a crash blocks writes (readers still use the
+committed version). Move it aside only after stopping all writers.
+
+Removing a login invalidates access but retains local history for the same
+verified identity. To erase one scope, stop Gitdeck and remove its history,
+pending and matching snapshots.<scope>.json together to prevent reimport.
+The scope is the SHA-256 hex digest of the compact JSON array of provider kind,
+base URL origin, pathname without trailing slashes and string principal ID.
+Leave other scopes and the unassigned legacy file untouched.
+
 ### Comparison CSV
 
 Choose a GitHub ranking metric. Export includes checked rows in table order,
