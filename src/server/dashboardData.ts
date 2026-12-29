@@ -5,7 +5,7 @@ import { getActive as getActiveAccount } from "./accountStore";
 import { AuthRequiredError } from "./githubClient";
 import { getProviderForAccount } from "./providers/registry";
 import type { Account, OwnersOutcome, Provider } from "./providers/types";
-import { attachHistory, recordSnapshots } from "./snapshots";
+import { attachHistory, recordSnapshots, collectionSummary, snapshotKey } from "./snapshots";
 import { measureProviderCall } from "./providerDiagnostics";
 
 export type ReposResult =
@@ -52,8 +52,9 @@ const reposStore = memoize<ReposResult>(TTL_MS, async (): Promise<ReposResult> =
     const active = await resolveActive();
     if (!active) return authFail();
     const repos = await measureProviderCall("repos", () => active.provider.listRepos(active.account, ownersResult.owners));
+    const fetchedAt = new Date().toISOString();
     try {
-      await recordSnapshots(repos);
+      await recordSnapshots(repos, fetchedAt);
     } catch {
       // A failed refresh must not hide previously committed observations.
     }
@@ -62,7 +63,7 @@ const reposStore = memoize<ReposResult>(TTL_MS, async (): Promise<ReposResult> =
     } catch {
       // Snapshot/history is best-effort.
     }
-    return { ok: true, repos, owners: ownersResult.owners, fetchedAt: new Date().toISOString() };
+    return { ok: true, repos, owners: ownersResult.owners, fetchedAt };
   } catch (error: unknown) {
     if (error instanceof AuthRequiredError) return authFail();
     return genericFail(error);
@@ -117,4 +118,26 @@ export function invalidateDataCache(): void {
   reposStore.invalidate();
   issuesStore.invalidate();
   pullRequestsStore.invalidate();
+}
+
+// Only IDs resolved through the active provider can enter the scoped history.
+export function collectDailySnapshots(ids: readonly (string | number)[]) {
+  const keys = new Set(ids.map(id => "id:" + id));
+  const requested = keys.size;
+  if (!keys.size || ids.length > 100) throw new RangeError("Select 1 to 100 repositories");
+  return withAnalytics(async () => {
+    const active = currentSession();
+    if (!active) throw new Error("Cannot verify account");
+    try {
+      const owners = await ownersStore.get(false);
+      if (!owners.ok) return collectionSummary(keys.size, keys.size);
+      const repos = await measureProviderCall("repos", () =>
+        active.provider.listRepos(active.account, owners.owners));
+      const observedAt = new Date().toISOString();
+      const selected = repos.filter(repo => keys.delete(snapshotKey(repo)));
+      return await recordSnapshots(selected, observedAt, keys.size);
+    } catch {
+      return collectionSummary(requested, requested);
+    }
+  });
 }

@@ -1,7 +1,7 @@
 import { mkdir, open, readFile, rename, unlink } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import type { GhRepo, SnapshotEntry } from "../types/github";
-import { count, decode, range, upsert, type History } from "../utils/history";
+import { firstDay, decode, range, mergeDaily, names, type History } from "../utils/history";
 import { verifyPublication } from "./analyticsRoute";
 import { assertCurrent, historyPath } from "./analyticsSession";
 import { DATA_DIR, SNAPSHOTS_PATH } from "./config";
@@ -59,10 +59,13 @@ async function acquire(path: string) {
   }
 }
 
-export async function recordSnapshots(repos: GhRepo[]): Promise<void> {
+export async function recordSnapshots(repos: GhRepo[], observedAt: string, missing = 0) {
   const { file } = paths();
-  const observedAt = new Date().toISOString();
   const date = observedAt.slice(0, 10);
+  const today = new Date().toISOString().slice(0, 10);
+  if (new Date(observedAt).toISOString() !== observedAt || date > today || date < firstDay(today))
+    throw new RangeError("Invalid collection time");
+  const result = collectionSummary(repos.length + missing, missing);
   await mkdir(DATA_DIR, { recursive: true, mode: 0o700 });
   // Exclusive creation serializes read/modify/rename across backend processes.
   const pending = file + ".pending";
@@ -72,12 +75,21 @@ export async function recordSnapshots(repos: GhRepo[]): Promise<void> {
       const repositories = await load(new Date().toISOString().slice(0, 10));
       for (const repo of repos) {
         const key = stableKey(repo);
-        if (!key) continue;
-        upsert(repositories, key, {
-          date, observedAt,
-          stars: repo.starsMissing ? null : count(repo.stargazerCount),
-          forks: repo.forksMissing ? null : count(repo.forkCount),
+        if (!key) {
+          result.repositories.unavailable++;
+          result.metrics.unavailable += names.length;
+          continue;
+        }
+        const totals = mergeDaily(repositories, key, observedAt, {
+          stars: repo.starsMissing ? null : repo.stargazerCount,
+          forks: repo.forksMissing ? null : repo.forkCount,
+          watchers: repo.subscriberCount, openIssues: repo.openIssueCount,
+          openPRs: repo.openPrCount, releases: repo.releaseTotal,
         });
+        for (const status of ["recorded", "unavailable", "failed"] as const) {
+          result.metrics[status] += totals[status];
+          if (totals[status]) result.repositories[status]++;
+        }
       }
       await handle.writeFile(JSON.stringify({ version: 1, repositories }));
       await handle.sync();
@@ -87,6 +99,7 @@ export async function recordSnapshots(repos: GhRepo[]): Promise<void> {
     await verifyPublication();
     assertCurrent();
     await rename(pending, file);
+    return result;
   } catch (error) {
     await unlink(pending).catch(() => undefined);
     throw error;
@@ -112,4 +125,9 @@ export async function attachHistory(repos: GhRepo[]): Promise<void> {
     if (chart?.length) repo.history = chart;
     else delete repo.history;
   }
+}
+
+export function collectionSummary(requested: number, failed: number) {
+  const totals = (n: number) => ({ requested: requested * n, failed: failed * n, recorded: 0, unavailable: 0 });
+  return { repositories: totals(1), metrics: totals(names.length) };
 }

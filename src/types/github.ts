@@ -127,6 +127,7 @@ export interface GhRepo {
   description: string | null;
   stargazerCount: number;
   forkCount: number;
+  releaseTotal?: number;
   subscriberCount?: number;
   openIssueCount?: number;
   openPrCount?: number;

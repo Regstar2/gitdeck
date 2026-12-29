@@ -331,17 +331,22 @@ export class GitHubProvider implements Provider {
     const collected: GhRepo[] = [];
     let cursor: string | null = null;
     for (let page = 0; page < 10; page++) {
-      let data: RepoListResponse;
-      try {
-        data = await this.gqlCall<RepoListResponse>(account, REPO_LIST_QUERY, { owner, cursor });
-      } catch {
-        // Older endpoints may reject the optional connection. Keep the base metrics.
+      let data: RepoListResponse | undefined;
+      // Preserve the other connection when only one optional field is unsupported.
+      for (const query of [
+        REPO_LIST_QUERY,
+        REPO_LIST_QUERY.replace("watchers { totalCount }", ""),
+        REPO_LIST_QUERY.replace("releases { totalCount }", ""),
+        REPO_LIST_QUERY.replace(/(watchers|releases) { totalCount }/g, ""),
+      ]) {
         try {
-          data = await this.gqlCall<RepoListResponse>(account, REPO_LIST_QUERY.replace("watchers { totalCount }", ""), { owner, cursor });
+          data = await this.gqlCall<RepoListResponse>(account, query, { owner, cursor });
+          break;
         } catch {
-          return collected;
+          // A partial page must not erase already collected repositories.
         }
       }
+      if (!data) return collected;
       const owned = data.repositoryOwner?.repositories;
       if (!owned) return collected;
       for (const node of owned.nodes) {
@@ -353,6 +358,7 @@ export class GitHubProvider implements Provider {
           description: node.description,
           stargazerCount: node.stargazerCount,
           forkCount: node.forkCount,
+          releaseTotal: node.releases?.totalCount,
           subscriberCount: node.watchers?.totalCount,
           openIssueCount: node.issues?.totalCount,
           openPrCount: node.pullRequests?.totalCount,
@@ -603,6 +609,7 @@ query($owner: String!, $cursor: String) {
         id nameWithOwner name
         owner { login avatarUrl }
         description stargazerCount forkCount
+        releases { totalCount }
         watchers { totalCount }
         issues(states: OPEN) { totalCount }
         pullRequests(states: OPEN) { totalCount }
@@ -746,6 +753,7 @@ interface RepoNode {
   description: string | null;
   stargazerCount: number;
   forkCount: number;
+  releases?: { totalCount: number } | null;
   watchers?: { totalCount: number } | null;
   issues?: { totalCount: number };
   pullRequests?: { totalCount: number };

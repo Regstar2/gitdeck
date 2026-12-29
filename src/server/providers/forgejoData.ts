@@ -193,7 +193,7 @@ function normalizeRepo(raw: ForgejoRepo): GhRepo {
     ...(raw.forks_count == null && { forksMissing: true }),
     stargazerCount: raw.stars_count ?? raw.stargazers_count ?? 0,
     forkCount: raw.forks_count ?? 0,
-    openIssueCount: raw.open_issues_count ?? 0,
+    openIssueCount: raw.open_issues_count ?? undefined,
     primaryLanguage: raw.language ? { name: raw.language } : null,
     updatedAt: raw.updated_at,
     pushedAt: raw.pushed_at ?? raw.updated_at,
