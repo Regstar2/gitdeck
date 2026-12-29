@@ -1,3 +1,4 @@
+import { recover, type Recovery } from "./recovery";
 import { runCollection, checkScope, budget } from "./syncBudget";
 import { withAnalytics } from "./analyticsRoute";
 import { currentSession, memoize } from "./analyticsSession";
@@ -122,7 +123,7 @@ export function invalidateDataCache(): void {
 }
 
 // Only IDs resolved through the active provider can enter the scoped history.
-export function collectDailySnapshots(ids: readonly (string | number)[], signal = new AbortController().signal) {
+export function collectDailySnapshots(ids: readonly (string | number)[], signal = new AbortController().signal, recovery?: Recovery) {
   const keys = new Set(ids.map(id => "id:" + id));
   const requested = keys.size;
   if (!keys.size || ids.length > 100) throw new RangeError("Select 1 to 100 repositories");
@@ -137,6 +138,7 @@ export function collectDailySnapshots(ids: readonly (string | number)[], signal 
       checkScope();
       const observedAt = new Date().toISOString();
       const selected = repos.filter(repo => keys.delete(snapshotKey(repo)));
+      if (recovery) return await recover(selected, observedAt, recovery);
       return await recordSnapshots(selected, observedAt, keys.size);
     } catch {
       return collectionSummary(requested, requested);

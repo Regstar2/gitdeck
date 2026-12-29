@@ -35,3 +35,8 @@ it("separates replacements, resets, new releases and removals from measured asse
   expect(result.observedIncrease).toBe(3);
   expect(summarize([sample(5, [120]), sample(6, [30])]).observedIncrease).toBeNull();
 });
+
+it("keeps a four-day cumulative increase as one observation", () => {
+  const result = summarize([sample(1, [100]), sample(5, [140])]);
+  expect(result.intervals.map(i => i.observedIncrease)).toEqual([null, 40]);
+});

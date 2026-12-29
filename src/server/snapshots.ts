@@ -1,4 +1,6 @@
-import { mkdir, open, readFile, rename, unlink } from "node:fs/promises";
+import { randomUUID } from "node:crypto";
+import { basename, dirname, join } from "node:path";
+import { link, readdir, stat, mkdir, open, readFile, rename, unlink } from "node:fs/promises";
 import { setTimeout as delay } from "node:timers/promises";
 import type { GhRepo, SnapshotEntry } from "../types/github";
 import { firstDay, decode, range, mergeDaily, names, type History } from "../utils/history";
@@ -48,13 +50,52 @@ async function load(today: string): Promise<History> {
 }
 
 async function acquire(path: string) {
-  for (let attempt = 0; ; attempt++) {
-    assertCurrent();
-    try {
-      return await open(path, "wx", 0o600);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== "EEXIST" || attempt >= 40) throw error;
-      await delay(25);
+  // A hard link identifies the writer even if the process dies during a write.
+  const owner = path + "." + process.pid + "." + randomUUID();
+  const handle = await open(owner, "wx", 0o600);
+  try {
+    for (let attempt = 0; ; attempt++) {
+      assertCurrent();
+      try {
+        await link(owner, path);
+        return { handle, owner };
+      } catch (error) {
+        if (["EPERM", "ENOTSUP", "EOPNOTSUPP"].includes((error as NodeJS.ErrnoException).code ?? "")) {
+          const direct = await open(path, "wx", 0o600);
+          await handle.close();
+          return { handle: direct, owner };
+        }
+        if ((error as NodeJS.ErrnoException).code !== "EEXIST" || attempt >= 40) throw error;
+        if (!attempt) await recoverWriter(path);
+        await delay(25);
+      }
+    }
+  } catch (error) {
+    await handle.close();
+    await unlink(owner).catch(() => undefined);
+    throw error;
+  }
+}
+
+async function recoverWriter(path: string) {
+  const prefix = basename(path) + ".";
+  for (const name of await readdir(dirname(path))) {
+    if (!name.startsWith(prefix)) continue;
+    const pid = Number(name.slice(prefix.length).split(".")[0]);
+    if (!Number.isSafeInteger(pid) || pid <= 0) continue;
+    try { process.kill(pid, 0); } catch (error) {
+      if ((error as NodeJS.ErrnoException).code !== "ESRCH") continue;
+      const owner = join(dirname(path), name);
+      // Claim this specific orphan before removing its link. Never steal a live writer.
+      const claimed = owner + "." + randomUUID() + ".claimed";
+      if (name.endsWith(".claimed")) continue;
+      try {
+        await rename(owner, claimed);
+        const a = await stat(claimed, { bigint: true });
+        const b = await stat(path, { bigint: true });
+        if (a.ino && a.ino === b.ino && a.dev === b.dev) await unlink(path);
+      } catch { /* Another process may already have reclaimed it. */ }
+      finally { await unlink(claimed).catch(() => undefined); }
     }
   }
 }
@@ -95,7 +136,7 @@ export async function updateHistoryFile(file: string, update: () => Promise<unkn
   await mkdir(DATA_DIR, { recursive: true, mode: 0o700 });
   // Exclusive creation serializes read/modify/rename across backend processes.
   const pending = file + ".pending";
-  const handle = await acquire(pending);
+  const { handle, owner } = await acquire(pending);
   try {
     try {
       await handle.writeFile(JSON.stringify(await update()));

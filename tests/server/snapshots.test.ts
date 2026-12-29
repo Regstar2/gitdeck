@@ -3,7 +3,7 @@ import { inventory } from "../../src/utils/downloadHistory";
 import { downloads } from "../../src/utils/downloads";
 import { readDownloadHistory, recordDownloads } from "../../src/server/downloadHistory";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { mkdtemp, readFile, unlink, rm, writeFile } from "node:fs/promises";
+import { link, mkdtemp, readFile, unlink, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { bindSession, historyPath, invalidateSession, runSession, sessionRevision } from "../../src/server/analyticsSession";
@@ -131,4 +131,58 @@ it("isolates traffic and keeps valid buckets through independent failures", asyn
   await session("b", async () => {
     expect((await readTrafficHistory(repo(), yesterday, today)).clones.total).toBeNull();
   });
+});
+
+it("recovers a dead writer without publishing its pending file", () => session("a", async () => {
+  await fresh([repo()]);
+  const path = historyPath(config.SNAPSHOTS_PATH).replace(".json", ".history.json.pending");
+  const marker = path + ".2147483646.orphan";
+  await writeFile(marker, "{");
+  await link(marker, path);
+  await fresh([repo(2)]);
+  expect(await readHistory(repo(), today, today)).toHaveLength(1);
+  expect(await readHistory(repo(2), today, today)).toHaveLength(1);
+}));
+
+it("replays only unfinished sources after a checkpoint and archives dated provider data", () => session("a", async () => {
+  const { recover } = await import("../../src/server/recovery");
+  const { plan, utc, day } = await import("../../src/utils/recovery");
+  const { collectionSummary } = await import("../../src/server/snapshots");
+  const now = Date.now();
+  const time = new Date(now).toISOString();
+  await recordSnapshots([{ ...repo(), stargazerCount: 100 }], new Date(now - 4 * day).toISOString());
+  const points = [3, 2, 1].map(n => ({ timestamp: utc(now - n * day) + "T00:00:00Z", count: n, uniques: 1 }));
+  const request = vi.spyOn(globalThis, "fetch").mockImplementation(async input => {
+    const url = String(input);
+    if (url.endsWith("/views")) return Response.json({ views: points });
+    if (url.endsWith("/clones")) return Response.json({ clones: points });
+    if (url.endsWith("/a/x")) return Response.json({ default_branch: "main" });
+    if (url.includes("/commits?")) return Response.json([{ sha: "1", commit: { committer: { date: points[0].timestamp } } }]);
+    return Response.json([]);
+  });
+  try {
+    const items = [{ ...repo(), stargazerCount: 140 }];
+    const state = { work: plan(["1"]), totals: collectionSummary(1, 0) };
+    const stop = () => { if (!state.work.pending.includes("views:1")) throw Error("stop"); };
+    await expect(recover(items, time, { ...state, save: stop })).rejects.toThrow("stop");
+    const restored = structuredClone(state);
+    for (let i = 0; i < 2; i++) await recover(items, time, { ...restored, save: () => {} });
+    expect(restored.work.pending).toEqual([]);
+    expect(restored.work.events?.[0].commits[utc(now - 3 * day)][0]).toBe(1);
+    expect(restored.work.intervals[0].change).toBe(40);
+    expect(restored.totals.repositories.recorded).toBe(1);
+    expect(request.mock.calls.filter(([url]) => String(url).endsWith("/views"))).toHaveLength(1);
+    const data = await readTrafficHistory(repo(), utc(now - 3 * day), yesterday);
+    expect(data.views.total).toBe(6);
+    expect(data.clones.total).toBe(6);
+  } finally { request.mockRestore(); }
+}));
+
+it("forgets only schedules owned by the removed login", async () => {
+  const { forgetSchedules, ownerKey } = await import("../../src/server/scheduleOwner");
+  const file = (id: string) => join(config.DATA_DIR, "sync." + ownerKey(id) + ".json");
+  for (const id of ["a", "b"]) await writeFile(file(id), JSON.stringify({ owner: ownerKey(id) }));
+  forgetSchedules("a");
+  await expect(readFile(file("a"))).rejects.toMatchObject({ code: "ENOENT" });
+  expect(await readFile(file("b"), "utf8")).toContain(ownerKey("b"));
 });
