@@ -1,3 +1,4 @@
+import { rankingCsv } from "../../utils/rankingCsv";
 import { useState } from "react";
 import { useI18n } from "../../i18n/I18nProvider";
 import type { GhRepo, RepoInsight } from "../../types/github";
@@ -7,7 +8,7 @@ import { releaseActivity } from "../../utils/releaseActivity";
 import { traffic } from "../../utils/traffic";
 import { labels, useRanking, type Metric } from "./useRanking";
 
-type Props = { rows: GhRepo[]; insights: RepoInsight[]; generatedAt: string; open: (repo: GhRepo) => void };
+type Props = { rows: GhRepo[]; insights: RepoInsight[]; generatedAt: string; fetchedAt?: string; authError?: boolean; failed?: boolean; open: (repo: GhRepo) => void };
 
 export function Ranking(props: Props) {
   const { t } = useI18n();
@@ -22,7 +23,7 @@ export function Ranking(props: Props) {
   </section>;
 }
 
-function Results({ rows, insights, generatedAt, open, metric, scope }: Props & { metric: Metric; scope: string }) {
+function Results({ rows, insights, generatedAt, fetchedAt, authError, failed, open, metric, scope }: Props & { metric: Metric; scope: string }) {
   const { t, language } = useI18n();
   const [ascending, setAscending] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
@@ -66,16 +67,53 @@ function Results({ rows, insights, generatedAt, open, metric, scope }: Props & {
   const peak = Math.max(1, ...chosen.flatMap(r => timeline.length ? [...r.points.values()] : [r.value ?? 0]));
   const signed = new Intl.NumberFormat(language, { signDisplay: "exceptZero" });
   const percent = new Intl.NumberFormat(language, { style: "percent", maximumFractionDigits: 2, signDisplay: "exceptZero" });
-  function trend(points: Map<string, number>) {
+  function change(points: Map<string, number>) {
     const days = [...points.keys()].sort();
-    if (days.length < 2) return t("common.unavailable");
+    if (days.length < 2) return;
     const start = days[0], end = days[days.length - 1];
     const sample = (date: string) => ({ unit: metric, window: "snapshot", value: points.get(date) ?? null });
     const diff = difference(sample(start), sample(end));
-    return diff && <>{start} → {end} UTC · {signed.format(diff.delta)} ({diff.percent === null ?
+    return diff ? { ...diff, start, end } : undefined;
+  }
+  function trend(points: Map<string, number>) {
+    const diff = change(points);
+    if (!diff) return t("common.unavailable");
+    const { start, end } = diff;
+    return <>{start} → {end} UTC · {signed.format(diff.delta)} ({diff.percent === null ?
       "% " + t("common.unavailable") : percent.format(diff.percent)})</>;
   }
+  const [failedExport, setFailedExport] = useState(false);
+  const target = chosen.length ? chosen : ranked;
+  function download() {
+    setFailedExport(false);
+    try {
+      const current = snapshot || metric === "subscribers";
+      const time = Date.parse(current ? fetchedAt ?? generatedAt : generatedAt);
+      const observed = lazy ? new Date(now).toISOString() : Number.isFinite(time) ? new Date(time).toISOString() : "";
+      const window = current ? { kind: "snapshot" } :
+        metric === "downloads" ? { kind: "lifetime" } :
+        metric === "reactions" ? { kind: "rolling", start: new Date(now - 30 * 86400000).toISOString(), end: observed } :
+        daily ? { kind: "utc_days", start: dates[0], end: dates.at(-1) } :
+        { kind: "utc_days", ...range };
+      const csv = rankingCsv(target, metric, { ...window, observed },
+        snapshot ? row => change(row.points) : undefined);
+      const link = document.createElement("a");
+      const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+      try {
+        link.href = url;
+        link.download = "gitdeck-" + metric + ".csv";
+        link.click();
+      } finally {
+        setTimeout(() => URL.revokeObjectURL(url), 30000);
+      }
+    } catch {
+      setFailedExport(true);
+    }
+  }
   return <>
+    <button className="btn ghost" disabled={!target.length || authError || failed || (loading && !limited)}
+      onClick={download}>{t(chosen.length ? "ranking.selectedCsv" : "ranking.csv")} ({target.length})</button>
+    {(failedExport || authError || failed) && <p role="alert">{t("ranking.csvError")}</p>}
     <p role="status">{period} {t("closed.coverage", { complete: ranked.filter(r => !r.partial && r.value !== null).length, total: rows.length })}
       {" "}{limited ? t("closed.rateLimit") : loading && t("common.loading")}
       {metric === "reactions" && " · " + t("reaction.scope") + " · ≤ 10"}

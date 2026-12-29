@@ -36,3 +36,40 @@ it("switches metrics without remote queries and clears comparisons outside the s
     vi.unstubAllGlobals();
   }
 });
+
+it("downloads only checked repositories without fetching", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const fetch = vi.fn();
+  vi.stubGlobal("fetch", fetch);
+  const click = vi.spyOn(HTMLAnchorElement.prototype, "click").mockImplementation(() => {});
+  const createObjectURL = vi.fn((_blob: Blob) => "blob:test");
+  vi.stubGlobal("URL", class extends URL { static createObjectURL = createObjectURL; static revokeObjectURL = vi.fn(); });
+  const container = document.createElement("div");
+  const root = createRoot(container);
+  try {
+    const rows = ["a/x", "a/y", "a/z"].map((nameWithOwner, stargazerCount) =>
+      ({ nameWithOwner, stargazerCount })) as GhRepo[];
+    await act(async () => root.render(createElement(I18nProvider, {
+      children: createElement(Ranking, { rows, generatedAt: "2026-01-01", open: vi.fn(), insights: [] }),
+    })));
+    for (const input of Array.from(container.querySelectorAll("input")).slice(1)) {
+      await act(async () => input.click());
+    }
+    await act(async () => container.querySelector("button")!.click());
+    expect(click).toHaveBeenCalledOnce();
+    const reader = new FileReader();
+    const csv = await new Promise<string>((resolve, reject) => {
+      reader.onload = () => resolve(String(reader.result));
+      reader.onerror = reject;
+      reader.readAsText(createObjectURL.mock.calls[0][0]);
+    });
+    expect(csv).toContain('"a/x","stars",0,');
+    expect(csv).toContain('"a/y","stars",1,');
+    expect(csv).not.toContain("a/z");
+    expect(fetch).not.toHaveBeenCalled();
+  } finally {
+    await act(async () => root.unmount());
+    click.mockRestore();
+    vi.unstubAllGlobals();
+  }
+});
