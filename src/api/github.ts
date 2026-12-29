@@ -381,6 +381,10 @@ export function fetchActionRuns(repo: string, days: number, end: string, signal:
 export function analyticsSync(body?: { manual: true } | { enabled: boolean; ids: string[] }) {
   type Counts = { requested: number; recorded: number; failed: number; unavailable: number };
   return readJson<{
+    resumed: boolean; phase: "running" | "complete" | "partial" | "blocked" | null;
+    gaps: import("../utils/recovery").Work["gaps"];
+    intervals: import("../utils/recovery").Work["intervals"];
+    events: NonNullable<import("../utils/recovery").Work["events"]>;
     enabled: boolean; ids: string[]; running: boolean; source: "manual" | "scheduled" | null;
     attempt: number | null; collected: number | null; next: number | null; retryAt: number | null;
     reason: string | null; result: { repositories: Counts; metrics: Counts } | null;

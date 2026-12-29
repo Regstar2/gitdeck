@@ -1,3 +1,4 @@
+import { forgetSchedules } from "./scheduleOwner";
 import { currentSession, invalidateSession } from "./analyticsSession";
 import { access, mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
@@ -311,6 +312,7 @@ export async function update(id: string, patch: Partial<Account>): Promise<Accou
 export async function remove(id: string): Promise<boolean> {
   const s = await ensureState();
   invalidateSession();
+  forgetSchedules(id);
   const before = s.persisted.accounts.length;
   s.persisted.accounts = s.persisted.accounts.filter((account) => account.id !== id);
   if (s.persisted.accounts.length !== before) {
@@ -327,6 +329,7 @@ export async function remove(id: string): Promise<boolean> {
 export async function clear(): Promise<void> {
   const s = await ensureState();
   invalidateSession();
+  forgetSchedules();
   s.persisted = emptyData();
   s.ephemeral = [];
   try {
