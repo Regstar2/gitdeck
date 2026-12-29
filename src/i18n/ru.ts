@@ -1,6 +1,13 @@
 import type { en } from "./en";
 
 export const ru: Record<keyof typeof en, string> = {
+  "cadence.title": "Активность релизов",
+  "cadence.days": "Дни по UTC",
+  "cadence.count": "Опубликовано",
+  "cadence.latest": "Последний (UTC)",
+  "cadence.age": "Дней прошло",
+  "cadence.gap": "Средний интервал, дн.",
+  "cadence.scope": "Учитываются только публикации за выбранный период. Итог объединяет все репозитории. Для среднего интервала нужны два релиза.",
   "activity.title": "Активность разработки",
   "activity.commits": "Коммиты в основной ветке",
   "activity.issues": "Создано задач",

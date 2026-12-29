@@ -1,6 +1,13 @@
 import type { en } from "./en";
 
 export const it: Record<keyof typeof en, string> = {
+  "cadence.title": "Attività dei rilasci",
+  "cadence.days": "Giorni UTC",
+  "cadence.count": "Pubblicati",
+  "cadence.latest": "Ultimo (UTC)",
+  "cadence.age": "Giorni trascorsi",
+  "cadence.gap": "Intervallo medio (giorni)",
+  "cadence.scope": "Contano solo le pubblicazioni nel periodo. Il totale include tutti i repository. La media richiede due rilasci.",
   "activity.title": "Attività di sviluppo",
   "activity.commits": "Commit sul ramo predefinito",
   "activity.issues": "Issue create",

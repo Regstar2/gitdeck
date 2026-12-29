@@ -1,6 +1,13 @@
 import type { en } from "./en";
 
 export const de: Partial<Record<keyof typeof en, string>> = {
+  "cadence.title": "Release-Aktivität",
+  "cadence.days": "UTC-Tage",
+  "cadence.count": "Veröffentlicht",
+  "cadence.latest": "Zuletzt (UTC)",
+  "cadence.age": "Tage seitdem",
+  "cadence.gap": "Ø Abstand (Tage)",
+  "cadence.scope": "Nur Veröffentlichungen im Zeitraum zählen. Die Summe umfasst alle Repositorys. Der mittlere Abstand erfordert zwei Releases.",
   "activity.title": "Entwicklungsaktivität",
   "activity.commits": "Commits im Standardbranch",
   "activity.issues": "Neue Issues",

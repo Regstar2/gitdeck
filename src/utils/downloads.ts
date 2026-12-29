@@ -10,12 +10,14 @@ export interface ReleaseInput {
 export function downloads(input: ReleaseInput[]) {
   const ids = new Set<number>();
   const files = new Set<number>();
+  let historyComplete = true;
   let complete = true;
   const releases = [];
   for (const r of input) {
     if (r?.draft) continue;
     const published = Date.parse(r?.published_at ?? "");
     if (!Number.isSafeInteger(r?.id) || ids.has(r.id) || !Number.isFinite(published)) {
+      historyComplete = false;
       complete = false;
       continue;
     }
@@ -38,7 +40,7 @@ export function downloads(input: ReleaseInput[]) {
     releases.push({ id: r.id, tag: r.tag_name || "", prerelease: !!r.prerelease, published, assets, total });
   }
   releases.sort((a, b) => b.published - a.published);
-  return { releases, total: complete ? windowTotal(releases) : null };
+  return { releases, historyComplete, total: complete ? windowTotal(releases) : null };
 }
 
 export function windowTotal(rows: { published: number; total: number | null }[], days = Infinity, now = Date.now()) {
