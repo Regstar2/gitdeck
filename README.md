@@ -1,5 +1,24 @@
 # Gitdeck
 
+### Automatic and manual analytics sync
+
+In Insights, expand Analytics sync, select 1–100 repositories and save.
+Sync now works even with Daily unchecked. Daily is opt-in. Enabling it
+starts a collection, as does starting the backend with an enabled selection.
+The server checks once a minute and schedules the next run 24 hours after
+the last start, including manual starts. Provider cooldowns can defer work.
+Only the verified active GitHub.com account participates. The server stores
+stable IDs and the daily preference in an account-specific sync file under
+~/.gitdeck. Changing dashboard filters does not change this selection.
+Saving replaces the schedule and clears its in-memory status. Status and
+attempt times reset on restart. Failed or unavailable metrics can overlap
+with recorded metrics at repository level. Only daily snapshot gauges are
+collected by this job.
+
+A stopped backend, a sleeping computer or a powered-off computer cannot
+collect observations. No browser tab is required. There is no replay of
+missed intervals or OS service installation.
+
 ### Synchronization limits
 
 Server jobs can pass an AbortSignal as the second argument to collectDailySnapshots.
@@ -62,7 +81,7 @@ windows are excluded because they do not represent daily observations.
 Server jobs can call `collectDailySnapshots(ids)` with 1–100 stable IDs. The
 active provider lists accessible repositories once and only matching IDs
 are persisted. Repository status totals overlap for partial results.
-No scheduler runs automatically. Gitdeck stores the observations in
+Gitdeck stores the observations in
 `~/.gitdeck/snapshots.<scope>.history.json`. The scope hashes the provider, instance
 and verified principal ID. Version 1 groups daily rows by stable repository ID.
 The source window is a single instant (`observedAt` in UTC, null for day-only

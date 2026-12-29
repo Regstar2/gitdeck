@@ -1,3 +1,4 @@
+import { AnalyticsSync } from "./components/AnalyticsSync";
 import { AnalyticsSummary } from "./components/views/AnalyticsSummary";
 import { LabelBoard } from "./components/views/LabelBoard";
 import { topicView } from "./utils/topics";
@@ -1117,6 +1118,7 @@ function AccountApp() {
 
           {tab === "insights" ? (
             <div className="view-insights" style={{ display: "block" }}>
+              {milestonesEnabled && reposLoaded && loadedScope === filterScope && <AnalyticsSync key={filterScope} repos={repos} />}
               {reposLoaded && loadedScope === filterScope ? <AnalyticsSummary repos={filteredRepos} insights={scopedInsights} github={milestonesEnabled}
                 fetchedAt={fetchedAt} generatedAt={generatedAt} loading={!insightsLoaded && !insightsFailed}
                 authError={insightAuth} failed={insightsFailed} open={openRepoModal} /> : <p>{t("common.loading")}</p>}

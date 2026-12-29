@@ -1,6 +1,22 @@
 import type { en } from "./en";
 
 export const zh: Partial<Record<keyof typeof en, string>> = {
+  "sync.title": "分析同步",
+  "sync.daily": "每天",
+  "sync.save": "保存",
+  "sync.now": "立即同步",
+  "sync.running": "运行中",
+  "sync.manual": "手动",
+  "sync.scheduled": "定时",
+  "sync.attempt": "上次尝试",
+  "sync.collected": "最新数据",
+  "sync.next": "下次运行",
+  "sync.retry": "重试",
+  "sync.recorded": "已记录",
+  "sync.unavailable": "不可用",
+  "sync.failed": "失败",
+  "sync.repos": "仓库",
+  "sync.metrics": "指标",
   "cadence.title": "发布活动",
   "cadence.days": "UTC 天数",
   "cadence.count": "发布次数",

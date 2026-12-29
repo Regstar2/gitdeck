@@ -1,6 +1,22 @@
 import type { en } from "./en";
 
 export const it: Record<keyof typeof en, string> = {
+  "sync.title": "Sincronizzazione statistiche",
+  "sync.daily": "Ogni giorno",
+  "sync.save": "Salva",
+  "sync.now": "Sincronizza",
+  "sync.running": "In corso",
+  "sync.manual": "Manuale",
+  "sync.scheduled": "Pianificata",
+  "sync.attempt": "Ultimo tentativo",
+  "sync.collected": "Ultimi dati",
+  "sync.next": "Prossima",
+  "sync.retry": "Riprova",
+  "sync.recorded": "Salvati",
+  "sync.unavailable": "Non disponibili",
+  "sync.failed": "Errori",
+  "sync.repos": "Repository",
+  "sync.metrics": "Metriche",
   "cadence.title": "Attività dei rilasci",
   "cadence.days": "Giorni UTC",
   "cadence.count": "Pubblicati",
