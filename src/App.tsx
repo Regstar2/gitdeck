@@ -32,6 +32,9 @@ import { ChangelogModal } from "./components/modals/ChangelogModal";
 import { WelcomeModal } from "./components/modals/WelcomeModal";
 import { CommandPalette } from "./components/modals/CommandPalette";
 import { Footer } from "./components/Footer";
+import { ScoreDialog } from "./components/ScoreDialog";
+import { calculate, initial, parseSettings, storageKey } from "./utils/scoring";
+import { localInsight } from "./utils/localInsight";
 import { TopBar } from "./components/TopBar";
 import { SidebarControls, type InboxSidebarState } from "./components/SidebarControls";
 import { Pagination } from "./components/common/Pagination";
@@ -210,10 +213,14 @@ function AccountApp() {
   const [authState, setAuthState] = useState<AuthState>("checking");
   const [authLogin, setAuthLogin] = useState<string | null>(null);
   const [authMode, setAuthMode] = useState<"device" | "gh-cli" | "token">("device");
-  const [repoInsights, setRepoInsights] = useState<RepoInsight[]>([]);
+  const [rawInsights, setRepoInsights] = useState<RepoInsight[]>([]);
   const [visibleRepoInsightNames, setVisibleRepoInsightNames] = useState<string[]>([]);
   const [dailyDigests, setDailyDigests] = useState<DailyDigestEntry[]>([]);
   const [digestPeriod, setDigestPeriod] = useState<DigestPeriod>(() => (localStorage.getItem("gitdeck.digestPeriod") as DigestPeriod) || "day");
+  const [scoreTarget, setScoreTarget] = useState<string | null>(null);
+  const [scoring, setScoring] = useState(() => {
+    try { return parseSettings(localStorage.getItem(storageKey)); } catch { return initial; }
+  });
   const [ciHealth, setCiHealth] = useState<RepoCIHealth[]>([]);
   const [generatedAt, setGeneratedAt] = useState("");
   const [insightAuth, setInsightAuth] = useState(false);
@@ -317,7 +324,7 @@ function AccountApp() {
 
   useEffect(() => {
     if (authState !== "authenticated") return;
-    if (tab !== "ci") return;
+    if (tab !== "ci" && !scoring.weights.ci) return;
     const cached = peek<CIHealthData>(CACHE_KEY.ciHealth);
     setCiLoaded(Boolean(cached));
     if (cached) setCiHealth(cached.repos);
@@ -333,7 +340,7 @@ function AccountApp() {
       })
       .catch(() => {});
     return () => controller.abort();
-  }, [tab, authState, activeAccountId]);
+  }, [tab, authState, activeAccountId, scoring.weights.ci]);
 
   useEffect(() => {
     if (authState !== "authenticated" || tab !== "stars" || !starsEnabled || accountsLoading) return;
@@ -594,6 +601,12 @@ function AccountApp() {
   );
   const repoFacets = useMemo(() => buildRepoFacets(repos), [repos]);
   const boardFilterAvailable = useMemo(() => hasBoards(nonArchivedIssues), [nonArchivedIssues]);
+  const runsByRepo = useMemo(() => new Map(ciHealth.map(row => [row.repo, row])), [ciHealth]);
+  const repoInsights = useMemo(() => rawInsights.map(row => {
+    const { healthScore, healthLabel } = calculate(row, scoring, runsByRepo.get(row.repo));
+    return { ...localInsight(row, language), healthScore, healthLabel };
+  }).sort((a,b) => a.healthScore - b.healthScore || b.issueCount - a.issueCount || a.repo.localeCompare(b.repo)),
+  [rawInsights, scoring, runsByRepo, language]);
   const insightsByRepo = useMemo(() => new Map(repoInsights.map((insight) => [insight.repo, insight])), [repoInsights]);
   const milestonesEnabled = activeAccount?.providerKind === "github";
   const filteredIssues = useMemo(() => {
@@ -619,7 +632,7 @@ function AccountApp() {
     const key = pinKey(repo);
     const pinned = pins.has(key);
     const action = t(pinned ? "pins.remove" : "pins.add");
-    return <button type="button" className={pinned ? "btn primary" : "btn ghost"}
+    return <button type="button" title={action} className={pinned ? "btn primary pin-action" : "btn ghost pin-action"}
       aria-label={action + " " + repo.nameWithOwner} aria-pressed={pinned}
       onKeyDown={event => event.stopPropagation()}
       onClick={event => {
@@ -630,7 +643,10 @@ function AccountApp() {
         const failed = !savePins(scope, next);
         setSelection({ scope, pins: next, only, temporary: failed });
         if (!pinned) setRepoPage(1);
-      }}>{pinned && "✓ "}{action}</button>;
+      }}>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill={pinned ? "currentColor" : "none"} stroke="currentColor" strokeWidth="1.7" aria-hidden="true"><path d="M8 3h8l-1 8 4 4H5l4-4zM12 15v7"/></svg>
+        <span>{pinned && "✓ "}{action}</span>
+      </button>;
   };
   const normalOrder = useMemo(() => sortRepos(filterRepos(repos, issues, repoFilters), issues, effectiveSort, insightsByRepo), [repos, issues, repoFilters, effectiveSort, insightsByRepo]);
   const orderedRepos = useMemo(() => tab === "repos" || tab === "overview" || tab === "insights"
@@ -949,7 +965,10 @@ function AccountApp() {
 
   return (
     <>
-      <TopBar
+      {scoreTarget !== null && <ScoreDialog ru={language === "ru"} settings={scoring}
+        repo={insightsByRepo.get(scoreTarget)} ci={runsByRepo.get(scoreTarget)}
+        save={setScoring} close={() => setScoreTarget(null)} />}
+      <TopBar onScoring={() => setScoreTarget("")}
         subtitle={subtitle}
         lastUpdated={lastUpdated}
         loading={loading}
@@ -1189,10 +1208,12 @@ function AccountApp() {
                 <div className="stat"><div className="k">{t("stats.repositories")}</div><div className="v">{countText(filteredRepos.length, reposLoaded)}</div><div className="sub">{t("stats.matchingFilters")}</div></div>
                 <div className="stat"><div className="k">{t("stats.totalStars")}</div><div className="v">{countText(filteredRepos.reduce((sum, repo) => sum + repo.stargazerCount, 0), reposLoaded)}</div><div className="sub">{t("stats.acrossShown")}</div></div>
                 <div className="stat"><div className="k">{t("stats.totalForks")}</div><div className="v">{countText(filteredRepos.reduce((sum, repo) => sum + repo.forkCount, 0), reposLoaded)}</div><div className="sub">{t("stats.acrossShown")}</div></div>
-                <div className="stat"><div className="k">{t("stats.averageHealth")}</div><div className="v">{countText(averageHealth, insightsLoaded)}</div><div className="sub">{t("stats.fromRepoSignals")}</div></div>
+                <div className="stat"><div className="k">{t("stats.averageHealth")}</div><div className="v">{countText(averageHealth, insightsLoaded)}</div><button type="button" className="score-settings" onClick={() => setScoreTarget("")}>
+                  {language === "ru" ? "Настроить оценку" : "Score settings"} · {scopedInsights.length}/{filteredRepos.length}
+                </button></div>
               </section>
               {repoToolbar}
-              <RepoGrid
+              <RepoGrid onScore={setScoreTarget}
                 groupLabel={grouped ? topicLabel : undefined}
                 renderPin={renderPin}
                 repos={visibleRepos}
@@ -1221,7 +1242,7 @@ function AccountApp() {
                 <div className="stat"><div className="k">{t("stats.reposWithInsights")}</div><div className="v">{countText(filteredInsights.length, insightsLoaded)}</div><div className="sub">{t("stats.alertsOpportunitiesCorrelations")}</div></div>
                 <div className="stat"><div className="k">{t("stats.atRiskRepos")}</div><div className="v">{countText(scopedInsights.filter((insight) => insight.healthLabel === "risky").length, insightsLoaded)}</div><div className="sub">{t("stats.healthScoreUnder55")}</div></div>
               </section>
-              <InsightsView status={insightsLoaded ? "ready" : insightsFailed ? "failed" : "loading"} insights={filteredInsights} reposByName={reposByName} onRepoClick={openRepoModal} />
+              <InsightsView onScore={setScoreTarget} status={insightsLoaded ? "ready" : insightsFailed ? "failed" : "loading"} insights={filteredInsights} reposByName={reposByName} onRepoClick={openRepoModal} />
               </>}
             </div>
           ) : null}
@@ -1234,7 +1255,7 @@ function AccountApp() {
                 <div className="stat"><div className="k">{t("stats.averageHealth")}</div><div className="v">{countText(securityAverageHealth, insightsLoaded)}</div><div className="sub">{t("alerts.acrossSecurityRepos")}</div></div>
                 <div className="stat"><div className="k">{t("stats.alertCount")}</div><div className="v">{countText(securityInsightsAlertCount, insightsLoaded)}</div><div className="sub">{t("alerts.repoInsightAlerts")}</div></div>
               </section>
-              <InsightsView status={insightsLoaded ? "ready" : insightsFailed ? "failed" : "loading"}
+              <InsightsView onScore={setScoreTarget} status={insightsLoaded ? "ready" : insightsFailed ? "failed" : "loading"}
                 insights={securityInsights}
                 reposByName={reposByName}
                 onRepoClick={openRepoModal}

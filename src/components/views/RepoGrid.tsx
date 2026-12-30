@@ -9,6 +9,7 @@ import { ForkIcon, IssueIcon, StarIcon } from "../common/Icons";
 import { useI18n } from "../../i18n/I18nProvider";
 
 interface RepoGridProps {
+  onScore?: (repo: string) => void;
   groupLabel?: (key: string) => string;
   renderPin?: (repo: GhRepo) => ReactNode;
   repos: GhRepo[];
@@ -21,7 +22,7 @@ interface RepoGridProps {
   onVisibleReposChange?: (repos: string[]) => void;
 }
 
-export function RepoGrid({ groupLabel, renderPin, repos, issues, insightsByRepo, onRepoClick, onIssuesClick, onStarsClick, onForksClick, onVisibleReposChange }: RepoGridProps) {
+export function RepoGrid({ onScore, groupLabel, renderPin, repos, issues, insightsByRepo, onRepoClick, onIssuesClick, onStarsClick, onForksClick, onVisibleReposChange }: RepoGridProps) {
   const { language, t } = useI18n();
   const gridRef = useRef<HTMLDivElement>(null);
   const groups: [string, GhRepo[]][] = groupLabel ? topicGroups(repos) : [["", repos]];
@@ -75,7 +76,7 @@ export function RepoGrid({ groupLabel, renderPin, repos, issues, insightsByRepo,
           >
             <div className="rc-head">
               <Avatar login={repo.owner.login} avatarUrl={repo.owner.avatarUrl} size={28} />
-              <div className="rc-title">
+              <div className="rc-title" title={repo.nameWithOwner}>
                 <a href={repo.url} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}><span className="owner">{repo.owner.login}</span><span className="slash">/</span>{repo.name}</a>
               </div>
               {renderPin?.(repo)}
@@ -88,7 +89,9 @@ export function RepoGrid({ groupLabel, renderPin, repos, issues, insightsByRepo,
             <div className="repo-desc">{repo.description || t("repo.noDescription")}</div>
             {insight ? (
               <div className="repo-health-row">
-                <span className={`repo-health-pill ${insight.healthLabel}`}>{t("repo.health", { score: insight.healthScore })}</span>
+                <button type="button" onKeyDown={e => e.stopPropagation()}
+                  onClick={e => { e.stopPropagation(); onScore?.(insight.repo); }}
+                  className={`repo-health-pill ${insight.healthLabel}`}>{t("repo.health", { score: insight.healthScore })}</button>
                 {insight.alerts[0] ? <span className="repo-health-note">{insight.alerts[0]}</span> : insight.opportunities[0] ? <span className="repo-health-note">{insight.opportunities[0]}</span> : null}
                 {insight.securityAlertsCount > 0 ? <span className="repo-health-note">{t("insights.securityAlerts", { count: formatNumber(insight.securityAlertsCount) })}</span> : insight.securityAlertsUnavailable ? <span className="repo-health-note">{t("insights.securityUnavailable")}</span> : null}
               </div>

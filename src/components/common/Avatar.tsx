@@ -1,3 +1,5 @@
+import { useState } from "react";
+
 interface AvatarProps {
   login?: string;
   avatarUrl?: string | null;
@@ -10,6 +12,7 @@ export function Avatar({ login, avatarUrl, size = 36, className }: AvatarProps) 
   // does not resolve for GitHub App / bot accounts (their avatars live at
   // avatars.githubusercontent.com/in/<app_id>). Fall back to the login-derived URL.
   const url = avatarUrl || (login ? `https://github.com/${encodeURIComponent(login)}.png?size=${size * 2}` : null);
+  const [failed, setFailed] = useState<string | null>(null);
   const initials = (login || "?").slice(0, 1).toUpperCase();
   return (
     <span
@@ -17,7 +20,7 @@ export function Avatar({ login, avatarUrl, size = 36, className }: AvatarProps) 
       style={{ width: size, height: size }}
       aria-hidden="true"
     >
-      {url ? <img src={url} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span>{initials}</span>}
+      {url && failed !== url ? <img src={url} onError={() => setFailed(url)} alt="" loading="lazy" referrerPolicy="no-referrer" /> : <span>{initials}</span>}
     </span>
   );
 }

@@ -3,6 +3,7 @@ import { formatNumber, formatRelativeTime } from "../../utils/format";
 import { useI18n } from "../../i18n/I18nProvider";
 
 interface InsightsViewProps {
+  onScore?: (repo: string) => void;
   status: "loading" | "ready" | "failed";
   insights: RepoInsight[];
   reposByName: Map<string, GhRepo>;
@@ -12,6 +13,7 @@ interface InsightsViewProps {
 }
 
 export function InsightsView({
+  onScore,
   status,
   insights,
   reposByName,
@@ -32,14 +34,19 @@ export function InsightsView({
       {insights.map((insight) => {
         const repo = reposByName.get(insight.repo);
         if (!repo) return null;
+        const label = language === "ru"
+          ? { strong: "Хорошо", watch: "Требует внимания", risky: "Риск" }[insight.healthLabel]
+          : insight.healthLabel;
         return (
           <article className="insight-card" key={insight.repo} onClick={() => onRepoClick(repo)} onKeyDown={(event) => event.key === "Enter" && onRepoClick(repo)} tabIndex={0}>
             <div className="insight-head">
               <div>
                 <strong>{insight.repo}</strong>
-                <span>{t("insights.health", { score: insight.healthScore, label: insight.healthLabel })}</span>
+                <span>{t("insights.health", { score: insight.healthScore, label })}</span>
               </div>
-              <div className={`health-pill ${insight.healthLabel}`}>{insight.healthLabel}</div>
+              <button type="button" className={`health-pill ${insight.healthLabel}`}
+                onKeyDown={e => e.stopPropagation()}
+                onClick={e => { e.stopPropagation(); onScore?.(insight.repo); }}>{label}</button>
             </div>
             <div className="insight-meta">
               <span>{t("insights.openIssues", { count: insight.issueCount })}</span>
