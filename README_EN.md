@@ -2,7 +2,7 @@
 
 # Gitdeck
 
-A local dashboard for repositories, issues and pull requests across GitHub, GitLab and Forgejo.
+A local GitHub dashboard with support for GitLab and Forgejo. Track issues, pull requests and milestone deadlines across multiple repositories.
 
 [![Release](https://img.shields.io/github/v/release/Regstar2/gitdeck?display_name=tag&sort=semver&style=for-the-badge&logo=github&label=release)](../../releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/Regstar2/gitdeck/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](../../actions/workflows/ci.yml)
@@ -42,6 +42,10 @@ Gitdeck 1.1.0 with sample data.
 ![Label board](docs/board.png)
 
 ## Quick start
+
+To skip the build, download [gitdeck-1.1.0.zip](https://github.com/Regstar2/gitdeck/releases/download/v1.1.0/gitdeck-1.1.0.zip) and follow the [Windows instructions in Russian](docs/release-1.1.0.md). You need Node.js 24, npm 11 and GitHub CLI.
+
+### Build from source
 
 Run these commands in PowerShell. Skip `gh auth login` if you are already signed in.
 
