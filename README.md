@@ -2,7 +2,7 @@
 
 # Gitdeck
 
-Локальная панель для работы с репозиториями, задачами и запросами на слияние в GitHub, GitLab и Forgejo.
+Локальная панель для GitHub, GitLab и Forgejo. Следите за задачами, запросами на слияние и сроками вех сразу в нескольких репозиториях.
 
 [![Release](https://img.shields.io/github/v/release/Regstar2/gitdeck?display_name=tag&sort=semver&style=for-the-badge&logo=github&label=release)](../../releases)
 [![CI](https://img.shields.io/github/actions/workflow/status/Regstar2/gitdeck/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](../../actions/workflows/ci.yml)
@@ -42,6 +42,10 @@ Gitdeck 1.1.0 на демонстрационных данных.
 ![Доска по меткам](docs/board.png)
 
 ## Быстрый старт
+
+Чтобы запустить Gitdeck без сборки из исходников, скачайте [gitdeck-1.1.0.zip](https://github.com/Regstar2/gitdeck/releases/download/v1.1.0/gitdeck-1.1.0.zip) и следуйте [инструкции для Windows](docs/release-1.1.0.md). Для запуска нужны Node.js 24, npm 11 и GitHub CLI.
+
+### Сборка из исходников
 
 В PowerShell выполните команды ниже. Если вы уже вошли в GitHub CLI, пропустите `gh auth login`.
 
