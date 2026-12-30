@@ -6,6 +6,7 @@ export interface Session {
   account: Account;
   provider: Provider;
   scope: string;
+  principal: string;
   publicId: string;
 }
 
@@ -37,7 +38,7 @@ export function bindSession(account: Account, provider: Provider, principal: str
   if (!active || active.scope !== scope || active.account.id !== account.id ||
       active.account.accessToken !== account.accessToken || active.account.providerConfigId !== account.providerConfigId) {
     if (active) invalidateSession();
-    active = { account: { ...account }, provider, scope, publicId: randomUUID() };
+    active = { account: { ...account }, provider, scope, principal, publicId: randomUUID() };
   }
   return active;
 }

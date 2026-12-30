@@ -1,3 +1,4 @@
+import { connectivity, eligible, outage, readCache } from "./offlineCache";
 import { getActive } from "./accountStore";
 import { currentSession, AccountChanged, assertCurrent, bindSession, invalidateSession, runSession, sessionRevision } from "./analyticsSession";
 import { loadExternalAccountDraft } from "./authProvider";
@@ -21,9 +22,24 @@ export async function resolveSession() {
       version = sessionRevision();
     }
   }
-  const identity = await provider.fetchIdentity(account.accessToken);
+  const identity = await provider.fetchIdentity(account.accessToken).catch(error => {
+    if (version !== sessionRevision()) throw new AccountChanged();
+    const transient = error?.connectivity === "transient" || error?.name === "TimeoutError" ||
+      (error instanceof TypeError && /fetch failed|network|failed to fetch/i.test(error.message));
+    if (eligible(account, provider)) {
+      outage(account, error?.connectivity === "throttled" ? "quota" : transient ? "network" : "denied");
+    }
+    throw error;
+  });
   if (version !== sessionRevision()) throw new AccountChanged();
-  if (!identity.login || !identity.id || (account.login && identity.login !== account.login)) return null;
+  if (!identity.login || !identity.id || (account.login && identity.login !== account.login)) {
+    if (eligible(account, provider)) outage(account, "denied");
+    return null;
+  }
+  if (eligible(account, provider)) {
+    const prior = readCache(account).principal;
+    if (prior && prior !== String(identity.id)) outage(account, "denied");
+  }
   return bindSession(account, provider, String(identity.id), version);
 }
 
@@ -64,6 +80,13 @@ export async function analyticsRoute(ctx: RouteContext, handler: RouteHandler) {
       return null;
     });
     if (!session) {
+      const account = await getActive();
+      const reason = account && connectivity(account.id);
+      if (reason === "network" || reason === "quota") {
+        res.setHeader("X-Gitdeck-Offline", reason);
+        return sendJson(res, 503, { ok: false, error: reason });
+      }
+      if (reason === "denied") res.setHeader("X-Gitdeck-Offline", reason);
       invalidateSession();
       return sendJson(res, 401, { ok: false, needsAuth: true, error: "Cannot verify account" });
     }
@@ -81,6 +104,8 @@ export async function analyticsRoute(ctx: RouteContext, handler: RouteHandler) {
       const publish = await deferResponse(() => handler(ctx));
       await verifyPublication();
       assertCurrent();
+      const reason = connectivity(session.account.id);
+      if (reason === "network" || reason === "quota") res.setHeader("X-Gitdeck-Offline", reason);
       publish();
     });
   } catch (error) {
