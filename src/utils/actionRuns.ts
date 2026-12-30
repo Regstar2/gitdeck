@@ -34,7 +34,7 @@ export function normalize(raw: RawRun[], from: number, until: number) {
     const time = Date.parse(item.created_at ?? "");
     if (!Number.isFinite(time)) { partial = true; continue; }
     if (time >= from && time < until) runs.push({
-      id: item.id, workflow: item.workflow_id, name: item.name || String(item.workflow_id),
+      id: item.id, ...(item.run_attempt ? { attempt: item.run_attempt } : {}), workflow: item.workflow_id, name: item.name || String(item.workflow_id),
       day: new Date(time).toISOString().slice(0, 10), result: outcome(item)
     } as const);
   }

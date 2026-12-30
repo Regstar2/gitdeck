@@ -11,6 +11,7 @@ const security = sessionState(() => ({
 }));
 
 interface SecurityAlertRecord {
+  number?: number;
   updated_at?: string | null;
 }
 
@@ -20,6 +21,16 @@ async function fetchOpenAlerts(path: string): Promise<{ alerts: SecurityAlertRec
     return { alerts: [], unavailable: true };
   }
   return { alerts: result.data, unavailable: false };
+}
+
+export async function openSecurityPaths(repo: string) {
+  const paths: string[] = [];
+  for (const kind of ["dependabot", "code-scanning"]) {
+    const result = await fetchOpenAlerts(`/repos/${repo}/${kind}/alerts?state=open&per_page=100`);
+    if (result.unavailable || result.alerts.some(a => !Number.isSafeInteger(a.number))) return null;
+    paths.push(...result.alerts.map(a => "security/" + kind + "/" + a.number));
+  }
+  return paths;
 }
 
 export async function fetchRepoSecuritySummary(repo: string): Promise<RepoSecuritySummary> {

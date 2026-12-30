@@ -61,7 +61,7 @@ export async function actionRuns(ctx: RouteContext) {
   const key = JSON.stringify([account.id, sessionRevision(), repo, range]);
   const hit = cache.get(key);
   const { from, until } = rangeBounds(range)!;
-  const data = hit && hit.expires > Date.now() ? hit.data :
+  const data = ctx.url.searchParams.get("fresh") !== "1" && hit && hit.expires > Date.now() ? hit.data :
     await collect(repo, from, until, url => fetch(url, {
       headers: { Authorization: "Bearer " + account.accessToken }, signal: AbortSignal.timeout(15000)
     }));

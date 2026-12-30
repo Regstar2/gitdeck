@@ -13,7 +13,7 @@ import {
 } from "../graphql/repositoryQueries";
 import { sendJson } from "../http";
 import type { AppRouter, RouteContext } from "../router";
-import { fetchRepoSecuritySummary } from "../securityAlerts";
+import { openSecurityPaths, fetchRepoSecuritySummary } from "../securityAlerts";
 import { requireRepo, requireRepoParts, sendError } from "./shared";
 
 const ALLOWED_DIRECTIONS = new Set(["DESC", "ASC"]);
@@ -254,6 +254,11 @@ async function details(ctx: RouteContext): Promise<void> {
   if (!repo) return;
   const rp = repo.split("/") as [string, string];
   const requestedSection = ctx.url.searchParams.get("section") ?? "overview";
+  if (requestedSection === "security") {
+    const paths = await openSecurityPaths(repo);
+    ctx.res.setHeader("Cache-Control", "private, no-store");
+    return sendJson(ctx.res, 200, { ok: true, paths });
+  }
   const section = REPO_DETAIL_SECTIONS.has(requestedSection) ? requestedSection : "overview";
   const only = <T>(name: string, load: () => Promise<T>, fallback: NoInfer<T>): Promise<T> =>
     section === name ? load() : Promise.resolve(fallback);
@@ -269,7 +274,7 @@ async function details(ctx: RouteContext): Promise<void> {
     only("releases", () => metricRequest(restApiPaginate(`/repos/${repo}/releases?per_page=100`)), { ok: true as const, data: [] }),
     only("overview", () => getLatestRepoDigest(repo), null),
     only<RepoSecuritySummary | null>("overview", () => fetchRepoSecuritySummary(repo), null),
-    only("milestones", () => ghApiJson(`/repos/${repo}/milestones?state=open&per_page=100&sort=due_on&direction=asc`), emptyResult([])),
+    only("milestones", () => restApiPaginate(`/repos/${repo}/milestones?state=open&per_page=100&sort=due_on&direction=asc`), emptyResult([])),
     only("overview", () => ghApiJson(`/repos/${repo}/community/profile`), emptyResult(null)),
     only("minimal", () => fetchRepoCounts(repo, rp), UNAVAILABLE_COUNTS),
   ]);

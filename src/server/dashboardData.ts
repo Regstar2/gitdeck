@@ -16,11 +16,11 @@ export type ReposResult =
   | { ok: false; error: string; needsAuth?: true };
 
 export type IssuesResult =
-  | { ok: true; issues: GhIssue[]; owners: string[]; fetchedAt: string }
+  | { ok: true; incomplete?: boolean; issues: GhIssue[]; owners: string[]; fetchedAt: string }
   | { ok: false; error: string; needsAuth?: true };
 
 export type PullRequestsResult =
-  | { ok: true; pullRequests: GhPullRequest[]; owners: string[]; fetchedAt: string }
+  | { ok: true; incomplete?: boolean; pullRequests: GhPullRequest[]; owners: string[]; fetchedAt: string }
   | { ok: false; error: string; needsAuth?: true };
 
 const TTL_MS = 5 * 60 * 1000;
@@ -94,8 +94,8 @@ const issuesStore = memoize<IssuesResult>(TTL_MS, async (): Promise<IssuesResult
   try {
     const active = await resolveActive();
     if (!active) return authFail();
-    const issues = await measureProviderCall("issues", () => active.provider.listIssues(active.account, ownersResult.owners));
-    return { ok: true, issues, owners: ownersResult.owners, fetchedAt: new Date().toISOString() };
+    const { value: issues, incomplete } = await trackedRead(() => measureProviderCall("issues", () => active.provider.listIssues(active.account, ownersResult.owners)));
+    return { ok: true, ...(incomplete ? { incomplete } : {}), issues, owners: ownersResult.owners, fetchedAt: new Date().toISOString() };
   } catch (error: unknown) {
     if (error instanceof AuthRequiredError) return authFail();
     return genericFail(error);
@@ -108,8 +108,8 @@ const pullRequestsStore = memoize<PullRequestsResult>(TTL_MS, async (): Promise<
   try {
     const active = await resolveActive();
     if (!active) return authFail();
-    const pullRequests = await measureProviderCall("pullRequests", () => active.provider.listPullRequests(active.account, ownersResult.owners));
-    return { ok: true, pullRequests, owners: ownersResult.owners, fetchedAt: new Date().toISOString() };
+    const { value: pullRequests, incomplete } = await trackedRead(() => measureProviderCall("pullRequests", () => active.provider.listPullRequests(active.account, ownersResult.owners)));
+    return { ok: true, ...(incomplete ? { incomplete } : {}), pullRequests, owners: ownersResult.owners, fetchedAt: new Date().toISOString() };
   } catch (error: unknown) {
     if (error instanceof AuthRequiredError) return authFail();
     return genericFail(error);
