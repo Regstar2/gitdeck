@@ -4,7 +4,9 @@
 
 A local dashboard for repositories, issues and pull requests across GitHub, GitLab and Forgejo.
 
-[![Platform](https://img.shields.io/badge/platform-Node.js-0A7EA4?style=for-the-badge)](#requirements)
+[![Platform](https://img.shields.io/badge/platform-Node.js%2024-0A7EA4?style=for-the-badge)](#requirements)
+[![npm 11](https://img.shields.io/badge/npm-11-CB3837?style=for-the-badge&logo=npm&logoColor=white)](https://docs.npmjs.com/cli/v11/)
+[![GitHub CLI](https://img.shields.io/badge/GitHub-CLI-24292F?style=for-the-badge&logo=github&logoColor=white)](https://cli.github.com/)
 [![License](https://img.shields.io/github/license/Regstar2/gitdeck?style=for-the-badge&label=license)](LICENSE)
 
 [Русский](README.md) · **English**
