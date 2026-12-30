@@ -1,3 +1,4 @@
+import { OfflineBoundary } from "./components/Offline";
 import { AnalyticsSync } from "./components/AnalyticsSync";
 import { AnalyticsSummary } from "./components/views/AnalyticsSummary";
 import { LabelBoard } from "./components/views/LabelBoard";
@@ -181,7 +182,9 @@ type AuthState = "checking" | "anonymous" | "authenticated";
 export function App() {
   const { active, loading } = useAccounts();
   if (loading) return null;
-  return <AccountApp key={active?.sessionId ?? active?.id ?? "anonymous"} />;
+  const app = <AccountApp key={active?.sessionId ?? active?.id ?? "anonymous"} />;
+  return active && active.providerKind === "github" && !active.ephemeral
+    ? <OfflineBoundary key={active.sessionId ?? active.id} account={active}>{app}</OfflineBoundary> : app;
 }
 
 function AccountApp() {

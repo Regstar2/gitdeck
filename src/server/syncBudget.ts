@@ -1,3 +1,4 @@
+import { eligible, outage } from "./offlineCache";
 import { AsyncLocalStorage } from "node:async_hooks";
 import { backoff, quota } from "../utils/quota";
 import { assertCurrent, currentSession } from "./analyticsSession";
@@ -68,9 +69,13 @@ export class Budget {
         signal?.throwIfAborted();
         const now = Date.now();
         this.used = this.used.filter(time => time > now - 60000);
-        if (this.until > now) throw new Error("Quota paused");
+        if (this.until > now) {
+          noteFailure("quota");
+          throw new Error("Quota paused");
+        }
         if (this.used.length >= (low ? 90 : 600)) {
           this.reason = "budget";
+          noteFailure("quota");
           this.resume = this.used[this.used.length - 90] + 60000;
           if (!low) this.until = this.used[0] + 60000;
           throw new Error("Request budget reached");
@@ -95,12 +100,18 @@ export class Budget {
           checkScope();
           signal?.throwIfAborted();
           this.reason = "transient";
-          if (attempt >= 2) throw new Error("Provider unavailable");
+          if (attempt >= 2) {
+            noteFailure("network");
+            throw new Error("Provider unavailable");
+          }
           response = undefined;
         }
         checkScope();
         if (response) {
           const { reason, until } = quota(response, detail);
+          if (reason === "auth" || reason === "denied") noteFailure("denied");
+          else if (reason === "throttled") noteFailure("quota");
+          else if (reason === "transient" && (until || attempt >= 2)) noteFailure("network");
           this.until = Math.max(this.until, until);
           if (reason || until) this.reason = reason ?? "throttled";
           if (low && reason && reason !== "unsupported" && reason !== "transient") {
@@ -119,6 +130,21 @@ export class Budget {
   }
 }
 
+const readState = new AsyncLocalStorage<{ incomplete: boolean }>();
+
+export async function trackedRead<T>(load: () => Promise<T>) {
+  const state = { incomplete: false };
+  const value = await readState.run(state, load);
+  return { value, incomplete: state.incomplete };
+}
+
+function noteFailure(reason: "denied" | "network" | "quota") {
+  const read = readState.getStore();
+  if (read) read.incomplete = true;
+  const session = currentSession();
+  if (session?.account && session.provider && eligible(session.account, session.provider)) outage(session.account, reason);
+}
+
 const scopes = new Map<string, Budget>();
 export function budget() {
   checkScope();
@@ -130,6 +156,8 @@ export function budget() {
 }
 
 export function partial() {
+  const read = readState.getStore();
+  if (read) read.incomplete = true;
   if (currentSession()) budget().incomplete = true;
 }
 

@@ -197,7 +197,7 @@ export function startScheduler() {
   };
 }
 
-function snapshot() {
+export function snapshot() {
   const job = jobs.get().job;
   const { retryAt: quota, running, reason } = budget().status();
   const p = job.progress;

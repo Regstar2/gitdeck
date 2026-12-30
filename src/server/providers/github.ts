@@ -1,3 +1,4 @@
+import { quota } from "../../utils/quota";
 import { providerRead, partial } from "../syncBudget";
 import { readTopics, type TopicConnection } from "../../utils/topics";
 import { execFile } from "node:child_process";
@@ -198,12 +199,17 @@ export class GitHubProvider implements Provider {
 
   async fetchIdentity(token: string): Promise<ProviderIdentity> {
     const response = await fetch(`${this.config.baseUrl}/user`, {
+      signal: AbortSignal.timeout(15000),
       headers: {
         Accept: "application/vnd.github+json",
         "User-Agent": this.config.userAgent,
         Authorization: `Bearer ${token}`,
       },
     });
+    const failure = quota(response).reason;
+    if (failure === "transient" || failure === "throttled") {
+      throw Object.assign(new Error("Identity unavailable"), { connectivity: failure });
+    }
     const identity = await readUpstreamJson<{ id?: number | string; login?: string; avatar_url?: string; html_url?: string } | null>(this.config.label, response);
     if (!identity.ok) {
       return { login: "", scope: response.headers.get("x-oauth-scopes") };

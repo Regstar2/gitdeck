@@ -1,5 +1,22 @@
 # Gitdeck
 
+### Read-only access during GitHub outages
+
+With the local server running, a saved GitHub.com account can view the
+last successful repository summary and its selected history during a network
+failure or quota pause. Retry reloads the dashboard through normal request
+limits. The local view does not collect samples or queue operations.
+External CLI and environment credentials require live verification.
+
+Live dashboard responses stay in memory for five minutes. Under Insights →
+Analytics sync → Response cache, choose 1, 7 (default) or 30 days, or 0
+to disable summary storage. The server keeps up to 500 repository names,
+IDs and star/fork counts with their original UTC timestamp. Expired summaries
+are discarded on access. Clearing the summary preserves the verified principal
+and accessible repository IDs for history reads. Sign-out, account removal
+and known access denial invalidate offline access. History retains its own
+400-day window. These files are local private data and are not encrypted.
+
 ### Retained history
 
 Expand Analytics sync → History in Insights. Save a selection first. Choose the

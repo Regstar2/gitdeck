@@ -41,6 +41,8 @@ export async function fetchForSession(url: string, init?: RequestInit) {
   const headers = new Headers(init?.headers);
   if (selectedSession) headers.set("X-Gitdeck-Session", selectedSession);
   const response = await fetch(url, { cache: "no-store", ...init, headers });
+  const offline = response.headers.get("X-Gitdeck-Offline");
+  if (offline && offline !== "online") window.dispatchEvent(new CustomEvent("gitdeck-offline", { detail: offline }));
   const actual = response.headers.get("X-Gitdeck-Session");
   if (selectedSession && ((actual && actual !== selectedSession) || response.status === 401 || response.status === 409)) {
     window.dispatchEvent(new Event("gitdeck-session-changed"));
@@ -394,6 +396,15 @@ export function analyticsSync(body?: { manual: true } | { enabled: boolean; ids:
   } : undefined);
 }
 
-export function fetchHistory(query: string, signal: AbortSignal) {
+export function fetchHistory(query: string, signal: AbortSignal, local?: string) {
+  if (local) return readJson<import("../utils/historyReport").Report>("/api/offline/history?" + query,
+    { signal, headers: { "X-Gitdeck-Local": local } });
   return readJson<import("../utils/historyReport").Report>("/api/analytics-history?" + query, { signal });
+}
+
+export function offlineState(account: string, edit?: { days: number; clear: boolean }) {
+  return readJson<import("../utils/offline").OfflineState>("/api/offline", {
+    headers: { "X-Gitdeck-Local": account, "Content-Type": "application/json" },
+    method: edit ? "POST" : "GET", body: JSON.stringify(edit),
+  });
 }

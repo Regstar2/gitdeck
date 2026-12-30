@@ -15,8 +15,8 @@ function download(data: Report) {
 }
 
 const signed = (n: number) => (n > 0 ? "+" : "") + n;
-export function HistoryPanel({ ids, name, revision }: {
-  ids: string[]; name: (id: string) => string; revision: number | null;
+export function HistoryPanel({ ids, name, revision, local }: {
+  local?: string; ids: string[]; name: (id: string) => string; revision: number | null;
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
@@ -37,11 +37,11 @@ export function HistoryPanel({ ids, name, revision }: {
     if (!open || !valid) return;
     const controller = new AbortController();
     const { signal } = controller;
-    fetchHistory(url, signal).then(data => {
+    fetchHistory(url, signal, local).then(data => {
       if (!signal.aborted) setResult({ key, data });
     }).catch(() => { if (!signal.aborted) setResult({ key }); });
     return () => controller.abort();
-  }, [open, valid, url, key]);
+  }, [open, valid, url, key, local]);
   const data = result?.key === key ? result.data : undefined;
   const labels = { stars: t("metric.stars"), forks: t("metric.forks"), views: t("repoDetails.views"),
     clones: t("repoDetails.clones"), downloads: t("repoDetails.releaseDownloads"), commits: t("repoDetails.commits") };

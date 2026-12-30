@@ -1,3 +1,4 @@
+import { registerOffline } from "./offline";
 import { registerSync } from "../scheduler";
 import { analyticsRoute } from "../analyticsRoute";
 import { actionRuns } from "../actionRuns";
@@ -17,6 +18,7 @@ import { registerRepositoryRoutes } from "./repository";
 export function registerApiRoutes(router: AppRouter): void {
   registerAuthRoutes(router);
   registerAccountRoutes(router);
+  registerOffline(router);
   router.middleware = analyticsRoute;
   registerSync(router);
   registerDashboardRoutes(router);

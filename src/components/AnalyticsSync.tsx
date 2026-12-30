@@ -1,3 +1,4 @@
+import { CacheControls } from "./Offline";
 import { HistoryPanel } from "./HistoryPanel";
 import { useEffect, useRef, useState } from "react";
 import { analyticsSync } from "../api/github";
@@ -46,6 +47,7 @@ export function AnalyticsSync({ repos }: { repos: GhRepo[] }) {
     <summary>{t("sync.title")} {status?.running && t("sync.running")}</summary>
     {error && <button onClick={() => void refresh()}>{t("sync.failed")} · {t("sync.retry")}</button>}
     {config && status && <>
+      <CacheControls />
       <HistoryPanel key={status.ids.join("|")} ids={status.ids} name={name} revision={status.collected} />
       <fieldset disabled={pending}>
         <legend>{t("sync.repos")} ({config.ids.length}/100)</legend>

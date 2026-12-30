@@ -1,5 +1,6 @@
+import { connectivity, generation, remember } from "./offlineCache";
 import { recover, type Recovery } from "./recovery";
-import { runCollection, checkScope, budget } from "./syncBudget";
+import { trackedRead, runCollection, checkScope, budget } from "./syncBudget";
 import { withAnalytics } from "./analyticsRoute";
 import { currentSession, memoize } from "./analyticsSession";
 import type { GhIssue, GhPullRequest, GhRepo } from "../types/github";
@@ -47,13 +48,27 @@ const ownersStore = memoize<OwnersOutcome>(TTL_MS, async (): Promise<OwnersOutco
   return measureProviderCall("owners", () => active.provider.listOwners(active.account));
 });
 
+function saveSummary(repos: GhRepo[], at: string, epoch: number) {
+  const session = currentSession();
+  if (!session) return;
+  try {
+    checkScope();
+    remember(session.account, session.provider, session.principal, repos, at, epoch);
+  } catch {
+    // Offline storage is optional and cannot break live reads.
+  }
+}
+
 const reposStore = memoize<ReposResult>(TTL_MS, async (): Promise<ReposResult> => {
+  const epoch = generation(currentSession()?.account?.id ?? "");
   const ownersResult = await ownersStore.get(false);
   if (!ownersResult.ok) return ownersResult.needsAuth ? authFail() : { ok: false, error: ownersResult.error };
   try {
     const active = await resolveActive();
     if (!active) return authFail();
-    const repos = await measureProviderCall("repos", () => active.provider.listRepos(active.account, ownersResult.owners));
+    const { value: repos, incomplete } = await trackedRead(() =>
+      measureProviderCall("repos", () => active.provider.listRepos(active.account, ownersResult.owners)));
+    if (incomplete && connectivity(active.account.id) !== "online") return genericFail(new Error("Incomplete repository collection"));
     const fetchedAt = new Date().toISOString();
     try {
       await recordSnapshots(repos, fetchedAt);
@@ -65,6 +80,7 @@ const reposStore = memoize<ReposResult>(TTL_MS, async (): Promise<ReposResult> =
     } catch {
       // Snapshot/history is best-effort.
     }
+    if (!incomplete) saveSummary(repos, fetchedAt, epoch);
     return { ok: true, repos, owners: ownersResult.owners, fetchedAt };
   } catch (error: unknown) {
     if (error instanceof AuthRequiredError) return authFail();
@@ -102,7 +118,7 @@ const pullRequestsStore = memoize<PullRequestsResult>(TTL_MS, async (): Promise<
 
 export function getReposCached(forceFresh: boolean): Promise<ReposResult> {
   if (forceFresh) ownersStore.invalidate();
-  return withAnalytics(() => reposStore.get(forceFresh));
+  return withAnalytics(() => reposStore.get(forceFresh || connectivity(currentSession()?.account?.id ?? "") !== "online"));
 }
 
 export function getIssuesCached(forceFresh: boolean): Promise<IssuesResult> {
@@ -131,12 +147,14 @@ export function collectDailySnapshots(ids: readonly (string | number)[], signal 
     const active = currentSession();
     if (!active) throw new Error("Cannot verify account");
     try {
+      const epoch = generation(active.account.id);
       const owners = await ownersStore.get(false);
       if (!owners.ok) return collectionSummary(keys.size, keys.size);
-      const repos = await measureProviderCall("repos", () =>
-        active.provider.listRepos(active.account, owners.owners));
+      const { value: repos, incomplete } = await trackedRead(() =>
+        measureProviderCall("repos", () => active.provider.listRepos(active.account, owners.owners)));
       checkScope();
       const observedAt = new Date().toISOString();
+      if (!incomplete) saveSummary(repos, observedAt, epoch);
       const selected = repos.filter(repo => keys.delete(snapshotKey(repo)));
       if (recovery) return await recover(selected, observedAt, recovery);
       return await recordSnapshots(selected, observedAt, keys.size);
