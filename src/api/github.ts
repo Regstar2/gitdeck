@@ -370,6 +370,15 @@ export function moveProjectItem(payload: {
   });
 }
 
+export function agentScope(signal: AbortSignal) {
+  return readJson<{ key: string }>("/api/activity?mode=scope", { signal });
+}
+
+export function fetchAgents(repo: string, days: number, end: string, signal: AbortSignal) {
+  const query = new URLSearchParams({ mode: "agents", repo, days: String(days), end });
+  return readJson<{ key: string; data: import("../utils/agents").Snapshot }>(`/api/activity?${query}`, { signal });
+}
+
 export function fetchActivity(repo: string, days: number, end: string, signal: AbortSignal) {
   const query = new URLSearchParams({ repo, days: String(days), end });
   return readJson<{ data: import("../utils/activity").Activity }>(`/api/activity?${query}`, { signal });

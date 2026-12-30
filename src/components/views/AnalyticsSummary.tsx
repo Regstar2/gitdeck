@@ -1,3 +1,4 @@
+import { AgentMonitor } from "./AgentMonitor";
 import { Ranking } from "./Ranking";
 import { ActionRuns } from "./ActionRuns";
 import { ActivityDetails } from "./ActivityDetails";
@@ -79,6 +80,7 @@ export function AnalyticsSummary(props: {
       </div>
     </details>}
     {props.github && !props.loading && <ActionRuns rows={rows} />}
+    {!props.loading && props.github && <AgentMonitor key={JSON.stringify(rows.map(r => r.nameWithOwner))} names={rows.map(r => r.nameWithOwner)} />}
     {!props.loading && (props.github ? <ActivityDetails key={JSON.stringify(rows.map(r => r.nameWithOwner))} rows={rows} /> :
       <p>{t("activity.title")} · {t("analytics.unsupported")}</p>)}
     {props.github && !props.loading && <ReactionDetails key={JSON.stringify(rows.map(r => r.nameWithOwner))} rows={rows} />}
