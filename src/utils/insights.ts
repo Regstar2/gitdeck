@@ -1,3 +1,4 @@
+import { calculate, defaults } from "./scoring";
 import type { GhIssue, GhRepo, RepoInsight } from "../types/github";
 
 const DAY_MS = 86_400_000;
@@ -17,10 +18,6 @@ export interface RepoInsightInput {
   securityAlertsCount?: number;
   securityAlertsUnavailable?: boolean;
   now?: number;
-}
-
-function clamp(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), max);
 }
 
 function historyDelta(repo: GhRepo, field: "stars" | "forks"): number | null {
@@ -47,20 +44,8 @@ export function buildRepoInsight(input: RepoInsightInput): RepoInsight {
   const securityAlertsUnavailable = input.securityAlertsUnavailable ?? false;
   const daysSinceRelease = latestReleasePublishedAt ? Math.floor((now - new Date(latestReleasePublishedAt).getTime()) / DAY_MS) : null;
 
-  let healthScore = 78;
-  healthScore -= Math.min(24, staleIssueCount * 8);
-  healthScore -= Math.min(18, repoIssues.length * 3);
-  if (daysSincePush > 14) healthScore -= Math.min(20, Math.floor((daysSincePush - 14) / 7) * 4);
-  if (daysSinceRelease !== null && daysSinceRelease > 120 && viewsCount !== null && viewsCount > 150) healthScore -= 12;
-  if (releaseCount === 0 && viewsCount !== null && viewsCount > 150) healthScore -= 10;
-  healthScore -= Math.min(18, securityAlertsCount * 3);
-  if (daysSincePush <= 7) healthScore += 10;
-  if ((starsDelta ?? 0) > 0) healthScore += Math.min(8, starsDelta ?? 0);
-  if ((forksDelta ?? 0) > 0) healthScore += Math.min(4, forksDelta ?? 0);
-  // Score lifetime reach independently of the 14-day traffic window.
-  if (totalDownloads !== null) healthScore += Math.min(6, Math.floor(Math.log10(1 + totalDownloads)));
-  if (recentDownloads !== null && recentDownloads > 0) healthScore += Math.min(10, Math.floor(recentDownloads / 25));
-  healthScore = clamp(Math.round(healthScore), 0, 100);
+  const plans = repoIssues.filter(issue => issue.labels.some(label =>
+    /^(planned|feature|enhancement|запланировано|улучшение)$/i.test(label.name.trim())));
 
   const alerts: string[] = [];
   const opportunities: string[] = [];
@@ -80,7 +65,10 @@ export function buildRepoInsight(input: RepoInsightInput): RepoInsight {
     correlations.push("Recent release activity overlaps with active repository traffic.");
   }
 
-  return {
+  const result: RepoInsight = {
+    plannedCount: plans.length,
+    stalePlannedCount: plans.filter(issue => now - Date.parse(issue.updatedAt) > 30 * DAY_MS).length,
+    releaseAge: daysSinceRelease,
     repo: input.repo.nameWithOwner,
     viewsError: input.viewsError,
     releasesError: input.releasesError,
@@ -95,8 +83,8 @@ export function buildRepoInsight(input: RepoInsightInput): RepoInsight {
     recentDownloads,
     viewsCount,
     viewsUniques,
-    healthScore,
-    healthLabel: healthScore >= 80 ? "strong" : healthScore >= 55 ? "watch" : "risky",
+    healthScore: 0,
+    healthLabel: "watch",
     securityAlertsCount,
     securityAlertsUnavailable,
     alerts,
@@ -104,4 +92,6 @@ export function buildRepoInsight(input: RepoInsightInput): RepoInsight {
     correlations,
     latestReleasePublishedAt,
   };
+  const { healthScore, healthLabel } = calculate(result, { weights: defaults, ignorePlans: false });
+  return { ...result, healthScore, healthLabel };
 }

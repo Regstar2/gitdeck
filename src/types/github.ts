@@ -399,6 +399,9 @@ export interface TrafficPoint {
 }
 
 export interface RepoInsight {
+  plannedCount?: number;
+  stalePlannedCount?: number;
+  releaseAge?: number | null;
   viewDays?: TrafficPoint[];
   cloneDays?: TrafficPoint[];
   clonesCount?: number | null;

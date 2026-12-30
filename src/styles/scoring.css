@@ -1,0 +1,50 @@
+/* Keep the entire navigation reachable when the document scrolls. */
+.topbar { position: relative; }
+.layout .sidebar { top: 12px; max-height: calc(100dvh - 24px); }
+@media (max-width: 960px) { .layout .sidebar { top: 0; } }
+.view-head .tabs { flex-wrap: wrap; width: 100%; overflow: visible; mask-image: none; }
+.view-head .tab { flex: 0 0 auto; }
+@media (max-width: 768px) {
+  .view-head .tabs .tab { font-size: 12px; padding: 6px 9px; gap: 5px; }
+  .view-head .tabs .tab svg { display: none; }
+}
+.repo-card .rc-head {
+  display: grid; grid-template-columns: 28px minmax(0, 1fr) auto;
+  align-items: center; gap: 8px;
+}
+.repo-card .rc-title {
+  line-height: 1.4; display: -webkit-box; -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical; overflow: hidden;
+}
+.repo-card .pin-action { grid-column: 3; padding: 6px; min-width: 30px; }
+.repo-card .pin-action span { display: none; }
+.repo-card .repo-badges { grid-column: 1 / -1; }
+.repo-card .repo-health-note { white-space: normal; overflow-wrap: anywhere; line-height: 1.45; }
+.repo-card .repo-health-row { align-items: flex-start; }
+.repo-card .repo-health-pill { cursor: pointer; font-family: inherit; }
+.score-settings { background: none; border: 0; padding: 0; font: inherit; font-size: 12px; cursor: pointer; color: var(--accent-2-text); }
+.score-settings:hover, .repo-health-pill:hover { text-decoration: underline; }
+.score-dialog {
+  color: var(--text); background: var(--panel); width: min(590px, 94vw);
+  border: 1px solid var(--border-soft); border-radius: 14px; padding: 0;
+  margin: auto; box-shadow: 0 16px 70px #0005; font-size: 14px;
+}
+.score-dialog::backdrop { background: #050910aa; }
+.score-dialog form { display: flex; flex-direction: column; max-height: 86dvh; }
+.score-dialog header, .score-dialog footer {
+  display: flex; align-items: center; gap: 12px; padding: 14px 18px;
+  background: var(--panel-2); justify-content: space-between;
+}
+.score-dialog header strong { overflow-wrap: anywhere; flex: 1; }
+.score-dialog header b { white-space: nowrap; color: var(--accent-2-text); }
+.score-dialog section { overflow-y: auto; padding: 0 18px 10px; }
+.score-dialog p { line-height: 1.45; color: var(--muted); margin: 12px 0; }
+.score-dialog .factor {
+  display: grid; grid-template-columns: minmax(0, 1fr) 70px 55px;
+  align-items: center; padding: 7px 0; border-top: 1px solid var(--border-soft);
+  gap: 8px; font-size: 13px; font-variant-numeric: tabular-nums;
+}
+.score-dialog input[type=number] {
+  width: 100%; color: var(--text); background: var(--panel-2);
+  border: 1px solid var(--border-soft); border-radius: 6px; padding: 6px;
+}

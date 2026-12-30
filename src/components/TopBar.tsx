@@ -20,6 +20,7 @@ interface TopBarProps {
   onThemeChange: (theme: Theme) => void;
   onTextSizeChange: (textSize: TextSize) => void;
   onHideArchivedNoiseChange: (hideArchivedNoise: boolean) => void;
+  onScoring?: () => void;
   onRefresh: () => void;
   onOpenFilters: () => void;
   onOpenPalette: () => void;
@@ -40,6 +41,7 @@ export function TopBar({
   onThemeChange,
   onTextSizeChange,
   onHideArchivedNoiseChange,
+  onScoring,
   onRefresh,
   onOpenFilters,
   onOpenPalette,
@@ -77,11 +79,11 @@ export function TopBar({
         {/* Wrapper for logo + org badges. Logo keeps its original overflow:hidden for border-radius. */}
         <div style={{ position: "relative", flexShrink: 0 }}>
           <div className="logo">
-            <img src={authLogin && githubAvatars ? `https://github.com/${authLogin}.png?size=80` : appLogo} alt="" referrerPolicy="no-referrer" />
+            <img src={authLogin && githubAvatars ? `https://github.com/${authLogin}.png?size=80` : appLogo} onError={e => { if (e.currentTarget.getAttribute("src") !== appLogo) e.currentTarget.src = appLogo; }} alt="" referrerPolicy="no-referrer" />
           </div>
           {/* Org badges: positioned relative to wrapper, outside logo's overflow:hidden */}
           {githubAvatars && orgs.length > 0 && orgs.slice(0, 3).map((org, i) => (
-            <img key={org} src={`https://github.com/${org}.png?size=40`} alt={org} title={org} loading="lazy" referrerPolicy="no-referrer"
+            <img key={org} src={`https://github.com/${org}.png?size=40`} alt={org} title={org} onError={e => { e.currentTarget.hidden = true; }} loading="lazy" referrerPolicy="no-referrer"
               style={{ position: "absolute", bottom: -4, right: -4 + i * 8, width: 20, height: 20, borderRadius: "50%", objectFit: "contain", objectPosition: "55% center", zIndex: 3 - i, border: "1px solid var(--border-soft)", background: "color-mix(in srgb, var(--panel) 85%, transparent)" }} />
           ))}
         </div>
@@ -113,6 +115,10 @@ export function TopBar({
           {preferencesOpen ? (
             <div className="preferences-popover" role="dialog" aria-label={t("preferences.title")}>
               <div className="preferences-title">{t("preferences.title")}</div>
+              {onScoring && <button className="btn ghost" type="button" onClick={() => {
+                setPreferencesOpen(false);
+                onScoring();
+              }}>{language === "ru" ? "Настроить оценку" : "Score settings"}</button>}
               <label className="preferences-field">
                 <span>{t("preferences.language")}</span>
                 <select value={language} onChange={(event) => setLanguage(event.target.value as Language)}>
