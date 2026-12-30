@@ -1,10 +1,8 @@
 import { currentSession, assertCurrent } from "./analyticsSession";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { readGhToken } from "./ghCli";
 import { getActive as getActiveAccountFromStore, init as initAccountStore } from "./accountStore";
 import type { Account } from "./providers/types";
 
-const execFileAsync = promisify(execFile);
 const USER_URL = "https://api.github.com/user";
 
 export type AuthMode = "device" | "gh-cli" | "token";
@@ -64,7 +62,7 @@ async function fetchLogin(token: string): Promise<{ login: string | null; scope:
 async function loadGhCliToken(): Promise<CachedToken> {
   let stdout: string;
   try {
-    const result = await execFileAsync("gh", ["auth", "token"], { timeout: 5000 });
+    const result = await readGhToken();
     stdout = result.stdout;
   } catch (error) {
     const err = error as NodeJS.ErrnoException & { stderr?: string };

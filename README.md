@@ -43,7 +43,7 @@ Gitdeck 1.1.0 на демонстрационных данных.
 
 ## Быстрый старт
 
-Чтобы запустить Gitdeck без сборки из исходников, скачайте [gitdeck-1.1.0.zip](https://github.com/Regstar2/gitdeck/releases/download/v1.1.0/gitdeck-1.1.0.zip) и следуйте [инструкции для Windows](docs/release-1.1.0.md). Для запуска нужны Node.js 24, npm 11 и GitHub CLI.
+Чтобы запустить Gitdeck без сборки из исходников, скачайте [gitdeck-1.1.1.zip](https://github.com/Regstar2/gitdeck/releases/download/v1.1.1/gitdeck-1.1.1.zip) и следуйте [инструкции для Windows](docs/release-1.1.1.md). Для запуска нужны Node.js 24, npm 11 и GitHub CLI.
 
 ### Сборка из исходников
 
@@ -122,7 +122,7 @@ Gitdeck хранит сводки и историю без шифрования 
 
 ## Документация
 
-- [Установка из ZIP и обновление](docs/release-1.1.0.md)
+- [Установка из ZIP и обновление](docs/release-1.1.1.md)
 - [Подготовка релиза](docs/RELEASING.md)
 
 - [Запуск и проверка в Windows](WINDOWS.md)

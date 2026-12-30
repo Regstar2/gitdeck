@@ -1,8 +1,7 @@
 import { quota } from "../../utils/quota";
 import { providerRead, partial } from "../syncBudget";
 import { readTopics, type TopicConnection } from "../../utils/topics";
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
+import { readGhToken } from "../ghCli";
 import { readUpstreamJson, requireUpstreamJson } from "../upstream";
 import { isProjectsAccessError, openBoards, type ProjectItemRef } from "../../utils/boards";
 import { githubCheckStatusUnavailable, mapGitHubStatusCheckRollup, type GitHubStatusCheckRollup } from "../../utils/githubChecks";
@@ -38,7 +37,6 @@ interface TokenExchangeResponse {
   interval?: number;
 }
 
-const execFileAsync = promisify(execFile);
 
 const CAPABILITIES: ProviderCapabilities = {
   graphql: true,
@@ -226,7 +224,7 @@ export class GitHubProvider implements Provider {
 
   async loadFromGhCli(): Promise<{ token: string } | null> {
     try {
-      const { stdout } = await execFileAsync("gh", ["auth", "token"], { timeout: 5000 });
+      const { stdout } = await readGhToken();
       const token = stdout.trim();
       if (!token) return null;
       return { token };
