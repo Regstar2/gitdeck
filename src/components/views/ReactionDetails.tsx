@@ -1,3 +1,4 @@
+import { useChoice } from "../SavedViews";
 import { useEffect, useState } from "react";
 import { fetchReactions } from "../../api/github";
 import { useI18n } from "../../i18n/I18nProvider";
@@ -12,9 +13,9 @@ const labels = {
 export function ReactionDetails({ rows }: { rows: GhRepo[] }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  const [repo, setRepo] = useState("");
-  const [days, setDays] = useState(30);
-  const [kind, setKind] = useState("");
+  const [repo, setRepo] = useChoice("reactionRepo", "");
+  const [days, setDays] = useChoice("reactionDays", 30);
+  const [kind, setKind] = useChoice("reactionKind", "");
   const names = rows.map(r => r.nameWithOwner);
   const selection = JSON.stringify(repo ? [repo] : names.slice(0, 10));
   return <details className="insight-card" onToggle={e => setOpen(e.currentTarget.open)}>

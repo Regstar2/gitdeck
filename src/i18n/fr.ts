@@ -1,6 +1,16 @@
 import type { en } from "./en";
 
 export const fr: Partial<Record<keyof typeof en, string>> = {
+  "views.title": "Vues enregistrées",
+  "views.name": "Nom",
+  "views.new": "Enregistrer une copie",
+  "views.update": "Actualiser",
+  "views.rename": "Renommer",
+  "views.delete": "Supprimer",
+  "views.changed": "Modifications non enregistrées",
+  "views.error": "Lecture ou enregistrement impossible",
+  "views.missing": "Filtres indisponibles",
+  "views.reset": "Réinitialiser les filtres",
   "report.generated": "Généré",
   "report.coverage": "Une référence absente ou des mesures manquantes limitent les variations mesurées. Couverture en jours.",
   "report.select": "Choisir des dépôts",

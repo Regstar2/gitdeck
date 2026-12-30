@@ -1,6 +1,16 @@
 import type { en } from "./en";
 
 export const es: Partial<Record<keyof typeof en, string>> = {
+  "views.title": "Vistas guardadas",
+  "views.name": "Nombre",
+  "views.new": "Guardar como nueva",
+  "views.update": "Actualizar",
+  "views.rename": "Renombrar",
+  "views.delete": "Eliminar",
+  "views.changed": "Cambios sin guardar",
+  "views.error": "Error al leer o guardar vistas",
+  "views.missing": "Filtros no disponibles",
+  "views.reset": "Restablecer filtros",
   "report.generated": "Generado",
   "report.coverage": "La falta de datos iniciales o mediciones limita los cambios medidos. Cobertura en días.",
   "report.select": "Selecciona repositorios",

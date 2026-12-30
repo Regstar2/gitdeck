@@ -1,6 +1,16 @@
 import type { en } from "./en";
 
 export const it: Record<keyof typeof en, string> = {
+  "views.title": "Viste salvate",
+  "views.name": "Nome",
+  "views.new": "Salva come nuova",
+  "views.update": "Aggiorna",
+  "views.rename": "Rinomina",
+  "views.delete": "Elimina",
+  "views.changed": "Modifiche non salvate",
+  "views.error": "Errore di lettura o salvataggio",
+  "views.missing": "Filtri non disponibili",
+  "views.reset": "Ripristina filtri",
   "report.generated": "Generato",
   "report.coverage": "Dati iniziali o misurazioni mancanti limitano le variazioni misurate. Copertura in giorni.",
   "report.select": "Seleziona repository",

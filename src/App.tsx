@@ -1,3 +1,5 @@
+import { SavedViews, ViewContext } from "./components/SavedViews";
+import { analyticsDefaults, closedDefaults, unavailable, viewKey, type View } from "./utils/savedViews";
 import { WeeklyDigest } from "./components/WeeklyDigest";
 import { OfflineBoundary } from "./components/Offline";
 import { AnalyticsSync } from "./components/AnalyticsSync";
@@ -535,7 +537,9 @@ function AccountApp() {
   };
 
   const filterScope = accountsLoading ? "" : activeAccount
-    ? JSON.stringify([activeAccount.providerKind, activeAccount.id])
+    ? activeAccount.id === "external"
+      ? activeAccount.login ? JSON.stringify([activeAccount.providerKind, activeAccount.providerConfigId, activeAccount.id, activeAccount.login]) : ""
+      : JSON.stringify([activeAccount.providerKind, activeAccount.id])
     : authLogin ? JSON.stringify(["github", authLogin]) : "";
   const [loadedScope, setLoadedScope] = useState("");
   const [labelBoard, setLabelBoard] = useState(false);
@@ -631,6 +635,13 @@ function AccountApp() {
   const normalOrder = useMemo(() => sortRepos(filterRepos(repos, issues, repoFilters), issues, effectiveSort, insightsByRepo), [repos, issues, repoFilters, effectiveSort, insightsByRepo]);
   const orderedRepos = useMemo(() => tab === "repos" || tab === "overview" || tab === "insights"
     ? groupPins(normalOrder, pins, only) : normalOrder, [tab, normalOrder, pins, only]);
+  const [choices, setChoices] = useState({ ...analyticsDefaults, ...closedDefaults });
+  const [applied, setApplied] = useState("");
+  useEffect(() => {
+    setApplied("");
+    setChoices({ ...analyticsDefaults, ...closedDefaults });
+  }, [tab, scope]);
+  const [revision, reloadView] = useState(0);
   const [topics, setTopics] = useState(new Set<string>());
   const [grouped, setGrouped] = useState(false);
   useEffect(() => {
@@ -739,6 +750,11 @@ function AccountApp() {
   const metricRepo = routeMetricKind && routeRepoName ? reposByName.get(routeRepoName) ?? null : null;
   const metricTotalCount = routeMetricKind === "stars" ? metricRepo?.stargazerCount : routeMetricKind === "forks" ? metricRepo?.forkCount : undefined;
   const reposLoaded = loadedResources.has("repos");
+  const analyticsScope = tab === "insights" ? JSON.stringify(filteredRepos.map(repo => repo.nameWithOwner)) : "";
+  useEffect(() => {
+    if (!analyticsScope || applied) return;
+    setChoices(prev => ({ ...prev, selected: [], activityRepo: "", runsRepo: "", reactionRepo: "" }));
+  }, [analyticsScope, applied]);
   const issuesLoaded = loadedResources.has("issues");
   const prsLoaded = loadedResources.has("prs");
   const inboxLoaded = reposLoaded && issuesLoaded && prsLoaded && notificationsLoaded;
@@ -790,6 +806,58 @@ function AccountApp() {
     } else {
       setIssueFilters({ ...issueFilters, search: value });
       setIssuePage(1);
+    }
+  }
+
+  const { period, custom, ...analyticsOptions } = choices;
+  const repoState = { filters: repoFilters, sort: repoSort, only };
+  const current: View | null = tab === "issues"
+    ? { tab, filters: { ...issueFilters, milestone: issueFilters.milestone ?? "" }, sort: issueSort }
+    : tab === "prs" ? { tab, filters: prFilters, sort: prSort }
+    : tab === "overview" ? { tab, ...repoState, period, custom: period === "custom" ? custom : closedDefaults.custom }
+    : tab === "repos" ? { tab, ...repoState, topics, grouped }
+    : tab === "insights" ? { tab, ...repoState, topics, grouped, ...analyticsOptions } : null;
+  const key = activeAccount && current && loadedScope === filterScope && filterScope
+    ? viewKey(activeAccount.providerKind, activeAccount.providerConfigId, activeAccount.id,
+      activeAccount.login ?? "", current.tab) : "";
+  const ready = tab === "issues" ? issuesLoaded : tab === "prs" ? prsLoaded : reposLoaded;
+  const facets = tab === "issues" ? issueFacets : prFacets;
+  const options: Record<string, Iterable<string>> = tab === "issues" || tab === "prs" ? {
+    repos: [...facets.repos.keys()], labels: [...facets.labels.keys()], orgs: [...facets.orgs.keys()],
+    milestone: ["none", ...issueFacets.milestones.keys()], boards: [...issueFacets.boards.keys()],
+    excludedBoards: [...issueFacets.boards.keys()],
+  } : {
+    topics: view.counts.filter(([, count]) => count > 0).map(([topic]) => topic),
+    repos: filteredRepos.map(r => r.nameWithOwner), orgs: [...repoFacets.orgs.keys()],
+    languages: [...repoFacets.languages.keys()],
+  };
+  const missing = ready && current && key && applied === key ? unavailable(current, options) : [];
+  function applyView(next: View) {
+    setApplied(key);
+    reloadView(n => n + 1);
+    if (next.tab === "issues") {
+      setIssueFilters(next.filters);
+      setIssueSort(next.sort);
+      setIssuePage(1);
+    } else if (next.tab === "prs") {
+      setPrFilters(next.filters);
+      setPrSort(next.sort);
+      setPrPage(1);
+    } else {
+      setRepoFilters(next.filters);
+      setRepoSort(next.sort);
+      setRepoPage(1);
+      setSelection({ scope, pins, temporary, only: next.only });
+      if (next.tab === "overview") {
+        setChoices({ ...choices, period: next.period, custom: next.custom });
+      } else {
+        setTopics(next.topics);
+        setGrouped(next.grouped);
+        if (next.tab === "insights") {
+          const { tab, filters, sort, topics, grouped, only, ...saved } = next;
+          setChoices({ ...saved, period, custom });
+        }
+      }
     }
   }
 
@@ -950,6 +1018,17 @@ function AccountApp() {
         />
         <main className={`main${dataStale ? " data-stale" : ""}`}>
           {error ? <div className="error">{error}</div> : null}
+          {key && current && ready && <SavedViews key={key} storageKey={key} current={current}
+            apply={applyView} options={options} />}
+          {missing.length ? <div role="alert" className="error">{t("views.missing")} {missing.join(", ")}
+            <button className="btn ghost" onClick={() => {
+              if (tab === "insights") setChoices({ ...choices, selected: [], runsRepo: "", activityRepo: "", reactionRepo: "" });
+              if (tab === "repos" || tab === "insights") setTopics(new Set());
+              if (tab === "issues") setIssueFilters(defaultIssueFilters());
+              else if (tab === "prs") setPrFilters(defaultPrFilters());
+              else setRepoFilters(defaultRepoFilters());
+            }}>{t("views.reset")}</button>
+          </div> : <ViewContext.Provider key={revision} value={[choices, setChoices]}>
           <div className="view-head">
             <div className="tabs" role="tablist">
               {tabs.map((item) => (
@@ -1213,6 +1292,7 @@ function AccountApp() {
           ) : null}
 
           {tab === "kanban" && projectsEnabled ? <KanbanView onCountChange={(count) => { setBoardCount(count); setBoardLoaded(true); }} /> : null}
+          </ViewContext.Provider>}
         </main>
       </div>
       <Footer
