@@ -10,7 +10,7 @@ it("revises overlapping UTC days without regressing to a stale observation", () 
   expect(before[0]).toMatchObject({ date: "2026-12-28", partial: true });
   const after = buckets([point("2026-12-28T00:00:00Z", 5), point(now, 0)], now);
   const rows = mergeBuckets(mergeBuckets(before, after, today), before, today);
-  expect(rows).toEqual(after);
+  expect(rows).toEqual([{ ...after[0], revised: true }, after[1]]);
   expect(rows.map(row => row.partial)).toEqual([false, true]);
 });
 

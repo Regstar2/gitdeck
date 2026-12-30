@@ -1,3 +1,4 @@
+import { historyReport } from "./historyReport";
 import { day, plan, type Work } from "../utils/recovery";
 import { collectionSummary } from "./snapshots";
 import type { Summary } from "./recovery";
@@ -213,6 +214,10 @@ function snapshot() {
 }
 
 export function registerSync(router: AppRouter) {
+  router.get("/api/analytics-history", ctx => {
+    const { ids, events } = snapshot();
+    return historyReport(ctx, ids, events);
+  });
   router.get("/api/analytics-sync", async ({ res }) => sendJson(res, 200, snapshot()));
   router.post("/api/analytics-sync", async ({ req, res }) => {
     if (req.headers["x-gitdeck-sync"] !== "1") return sendJson(res, 403, { ok: false });

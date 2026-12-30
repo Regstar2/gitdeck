@@ -1,4 +1,12 @@
 export const en = {
+  "history.title": "History",
+  "history.all": "Saved selection",
+  "history.coverage": "Coverage by day",
+  "history.revised": "Revised",
+  "history.prior": "Previous period",
+  "history.none": "No comparable baseline",
+  "history.interval": "Increases by interval end",
+  "history.save": "Save a repository selection to view history",
   "sync.title": "Analytics sync",
   "sync.daily": "Daily",
   "sync.save": "Save",

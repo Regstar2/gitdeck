@@ -1,5 +1,22 @@
 # Gitdeck
 
+### Retained history
+
+Expand Analytics sync → History in Insights. Save a selection first. Choose the
+whole selection or one repository. Dates are inclusive UTC days within the
+400-day retention window. Up to 31 days use daily rows, up to 120 use Monday
+weeks, and longer ranges use calendar months. Edge buckets are clipped.
+
+Stars and forks show the last shared observation and net change. Views,
+clones and recovered commits sum shared days only. Missing days stay blank.
+Recovered commits have source dates but no collection timestamp. Corrections
+to traffic are marked from the first revision recorded by this version.
+Download increases use comparable asset inventories within the range, grouped
+by interval end. A missing baseline or different start days across repositories
+prevent an account interval. CSV includes the actual interval timestamps.
+Previous-period differences require two complete equal-length windows in the
+same selection. Download intervals are excluded from that comparison.
+
 ### Automatic and manual analytics sync
 
 In Insights, expand Analytics sync, select 1–100 repositories and save.
