@@ -36,6 +36,7 @@ import { BoardIcon, BookIcon, ExportIcon, InboxIcon, IssueIcon, LoadingIcon, Pul
 import { IssueList } from "./components/views/IssueList";
 import { PullRequestList } from "./components/views/PullRequestList";
 import { DailyDigestView } from "./components/views/DailyDigestView";
+import { ProjectAlerts } from "./components/ProjectAlerts";
 import { InboxView } from "./components/views/InboxView";
 import { InsightsView } from "./components/views/InsightsView";
 import { RepoGrid } from "./components/views/RepoGrid";
@@ -961,6 +962,10 @@ function AccountApp() {
           </div>
 
           {tab === "inbox" ? (
+            <>
+            {scope && activeAccount?.providerKind === "github" && !activeAccount.ephemeral && reposLoaded && !dataStale && (
+              <ProjectAlerts key={activeAccount.sessionId ?? scope} scope={scope} repos={repos} />
+            )}
             <InboxView
               items={mailboxItems}
               mailboxLabel={t(`mailbox.${mailbox}`)}
@@ -974,6 +979,7 @@ function AccountApp() {
               onPageChange={setInboxPage}
               onPageSizeChange={(size) => { setInboxPageSize(size); setInboxPage(1); }}
             />
+            </>
           ) : null}
 
           {tab === "issues" ? (
