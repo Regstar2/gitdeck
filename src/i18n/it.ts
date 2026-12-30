@@ -1,6 +1,14 @@
 import type { en } from "./en";
 
 export const it: Record<keyof typeof en, string> = {
+  "history.title": "Cronologia",
+  "history.all": "Selezione salvata",
+  "history.coverage": "Copertura in giorni",
+  "history.revised": "Rivisto",
+  "history.prior": "Periodo precedente",
+  "history.none": "Nessun dato comparabile",
+  "history.interval": "Aumento per fine intervallo",
+  "history.save": "Salva una selezione di repository",
   "sync.title": "Sincronizzazione statistiche",
   "sync.daily": "Ogni giorno",
   "sync.save": "Salva",

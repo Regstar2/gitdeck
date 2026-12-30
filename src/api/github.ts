@@ -393,3 +393,7 @@ export function analyticsSync(body?: { manual: true } | { enabled: boolean; ids:
     body: JSON.stringify(body),
   } : undefined);
 }
+
+export function fetchHistory(query: string, signal: AbortSignal) {
+  return readJson<import("../utils/historyReport").Report>("/api/analytics-history?" + query, { signal });
+}

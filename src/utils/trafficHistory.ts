@@ -7,6 +7,7 @@ export interface Bucket {
   uniques: number;
   observedAt: string;
   partial: boolean;
+  revised?: boolean;
 }
 
 export function buckets(input: unknown, observedAt: string): Bucket[] {
@@ -32,8 +33,11 @@ export function mergeBuckets(previous: Bucket[], incoming: Bucket[], today: stri
   const start = firstDay(today);
   const days = new Map<string, Bucket>();
   for (const row of [...previous, ...incoming]) {
-    if (row.date >= start && row.date <= today && (days.get(row.date)?.observedAt ?? "") <= row.observedAt)
-      days.set(row.date, row);
+    if (row.date >= start && row.date <= today && (days.get(row.date)?.observedAt ?? "") <= row.observedAt) {
+      const old = days.get(row.date);
+      const revised = old && (old.revised || old.count !== row.count || old.uniques !== row.uniques);
+      days.set(row.date, revised ? { ...row, revised: true } : row);
+    }
   }
   return [...days.values()].sort((a, b) => a.date.localeCompare(b.date));
 }

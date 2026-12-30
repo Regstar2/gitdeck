@@ -1,6 +1,14 @@
 import type { en } from "./en";
 
 export const de: Partial<Record<keyof typeof en, string>> = {
+  "history.title": "Verlauf",
+  "history.all": "Gespeicherte Auswahl",
+  "history.coverage": "Tagesabdeckung",
+  "history.revised": "Korrigiert",
+  "history.prior": "Vorzeitraum",
+  "history.none": "Keine Vergleichsbasis",
+  "history.interval": "Zuwachs nach Intervallende",
+  "history.save": "Repository-Auswahl für den Verlauf speichern",
   "sync.title": "Statistiken synchronisieren",
   "sync.daily": "Täglich",
   "sync.save": "Speichern",

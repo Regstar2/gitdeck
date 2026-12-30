@@ -1,6 +1,14 @@
 import type { en } from "./en";
 
 export const zh: Partial<Record<keyof typeof en, string>> = {
+  "history.title": "历史记录",
+  "history.all": "已保存的选择",
+  "history.coverage": "覆盖天数",
+  "history.revised": "已修订",
+  "history.prior": "上一周期",
+  "history.none": "没有可比较的基准",
+  "history.interval": "按区间结束日期统计增量",
+  "history.save": "保存仓库选择以查看历史记录",
   "sync.title": "分析同步",
   "sync.daily": "每天",
   "sync.save": "保存",

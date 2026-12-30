@@ -31,7 +31,7 @@ async function read(path: string) {
   }
 }
 
-async function load(today: string): Promise<History> {
+export async function loadSnapshots(today: string): Promise<History> {
   const { file, legacy } = paths();
   const raw = await read(file);
   if (raw !== undefined) {
@@ -108,7 +108,7 @@ export async function recordSnapshots(repos: GhRepo[], observedAt: string, missi
     throw new RangeError("Invalid collection time");
   const result = collectionSummary(repos.length + missing, missing);
   await updateHistoryFile(file, async () => {
-    const repositories = await load(new Date().toISOString().slice(0, 10));
+    const repositories = await loadSnapshots(new Date().toISOString().slice(0, 10));
     for (const repo of repos) {
       const key = stableKey(repo);
       if (!key) {
@@ -154,14 +154,14 @@ export async function updateHistoryFile(file: string, update: () => Promise<unkn
 }
 
 export async function readHistory(repo: GhRepo, from: string, to: string) {
-  const history = await load(new Date().toISOString().slice(0, 10));
+  const history = await loadSnapshots(new Date().toISOString().slice(0, 10));
   assertCurrent();
   const key = stableKey(repo);
   return range(key ? history[key] ?? [] : [], from, to);
 }
 
 export async function attachHistory(repos: GhRepo[]): Promise<void> {
-  const history = await load(new Date().toISOString().slice(0, 10));
+  const history = await loadSnapshots(new Date().toISOString().slice(0, 10));
   assertCurrent();
   for (const repo of repos) {
     const key = stableKey(repo);

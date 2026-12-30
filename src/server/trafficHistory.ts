@@ -27,7 +27,7 @@ async function load(file: string, key: string, today: string): Promise<Record<Me
       if (new Date(row.observedAt).toISOString() !== row.observedAt) throw new Error("Invalid timestamp");
       const [value] = buckets([{ ...row, timestamp: row.date + "T00:00:00Z" }], row.observedAt);
       if (!value || value.date !== row.date) throw new Error("Invalid traffic bucket");
-      return value;
+      return row.revised === true ? { ...value, revised: true } : value;
     }), today);
   }
   return { views: decode(data.views), clones: decode(data.clones) };

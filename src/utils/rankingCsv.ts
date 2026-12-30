@@ -3,7 +3,7 @@ import type { Observation } from "./ranking";
 type Row = Observation & { name: string };
 type Window = { kind: string; start?: string; end?: string; observed: string };
 
-function cell(value: string | number | null) {
+export function cell(value: string | number | null) {
   if (typeof value === "number") return Number.isFinite(value) ? String(value) : "";
   if (!value) return "";
   const safe = /^[\s\p{C}]*[=+\-@＝＋－＠]/u.test(value) ? "'" + value : value;

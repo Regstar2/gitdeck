@@ -1,6 +1,14 @@
 import type { en } from "./en";
 
 export const es: Partial<Record<keyof typeof en, string>> = {
+  "history.title": "Historial",
+  "history.all": "Selección guardada",
+  "history.coverage": "Cobertura en días",
+  "history.revised": "Revisado",
+  "history.prior": "Periodo anterior",
+  "history.none": "Sin datos comparables",
+  "history.interval": "Aumento por fin de intervalo",
+  "history.save": "Guarda una selección de repositorios",
   "sync.title": "Sincronización de estadísticas",
   "sync.daily": "Diaria",
   "sync.save": "Guardar",
