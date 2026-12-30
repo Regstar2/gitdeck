@@ -408,3 +408,7 @@ export function offlineState(account: string, edit?: { days: number; clear: bool
     method: edit ? "POST" : "GET", body: JSON.stringify(edit),
   });
 }
+
+export function fetchWeekly(query: URLSearchParams, signal: AbortSignal) {
+  return readJson<import("../server/weekly").Weekly>("/api/analytics-history?" + query, { signal });
+}

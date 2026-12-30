@@ -1,6 +1,8 @@
 import type { en } from "./en";
 
 export const it: Record<keyof typeof en, string> = {
+  "weekly.current": "Settimana corrente (incompleta)",
+  "weekly.now": "Stato attuale",
   "desktop.title": "Notifiche del browser",
   "desktop.help": "Richiede autorizzazione e posta aperta in un browser compatibile. La selezione vale per controlli manuali e issue e PR GitHub non lette. Gli avvisi interni restano disponibili.",
   "desktop.default": "Serve il permesso.",

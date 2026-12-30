@@ -1,6 +1,8 @@
 import type { en } from "./en";
 
 export const zh: Partial<Record<keyof typeof en, string>> = {
+  "weekly.current": "本周（未结束）",
+  "weekly.now": "当前状态",
   "desktop.title": "浏览器通知",
   "desktop.help": "需要兼容的浏览器、通知权限并保持收件箱打开。所选项目和规则适用于手动检查及未读的 GitHub 议题和拉取请求。应用内提醒仍可用。",
   "desktop.default": "需要授权。",

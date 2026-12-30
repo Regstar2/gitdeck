@@ -13,6 +13,12 @@ export async function historyReport({ res, url }: RouteContext, allowed: string[
   const query = selection(url.searchParams, allowed, today);
   if (!query) return sendJson(res, 400, { ok: false, error: "Invalid history selection" });
   const { metric, from, to, ids, prior } = query;
+  const result = await readMetric(metric, ids, events, from, to, prior, today);
+  sendJson(res, 200, { ok: true, ids, ...result });
+}
+
+export async function readMetric(metric: import("../utils/historyReport").Metric, ids: string[],
+    events: Work["events"], from: string, to: string, prior: string | null, today: string) {
   const start = prior ?? from;
   const history = metric === "stars" || metric === "forks" ? await loadSnapshots(today) : {};
   const sources: Series[] = [];
@@ -56,5 +62,5 @@ export async function historyReport({ res, url }: RouteContext, allowed: string[
     }
   }
   assertCurrent();
-  sendJson(res, 200, { ok: true, ids, ...report(metric, sources, from, to, prior) });
+  return report(metric, sources, from, to, prior);
 }

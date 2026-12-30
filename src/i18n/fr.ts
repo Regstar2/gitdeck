@@ -1,6 +1,8 @@
 import type { en } from "./en";
 
 export const fr: Partial<Record<keyof typeof en, string>> = {
+  "weekly.current": "Semaine en cours (incomplète)",
+  "weekly.now": "État actuel",
   "desktop.title": "Notifications du navigateur",
   "desktop.help": "Autorisation et boîte de réception ouverte dans un navigateur compatible requises. La sélection couvre les contrôles manuels et les tickets et PR GitHub non lus. Les alertes internes restent disponibles.",
   "desktop.default": "Autorisation requise.",

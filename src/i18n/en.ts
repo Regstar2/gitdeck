@@ -1,4 +1,6 @@
 export const en = {
+  "weekly.current": "Current week (incomplete)",
+  "weekly.now": "Current state",
   "desktop.title": "Browser notifications",
   "desktop.help": "Requires permission and an open Inbox in a supported browser. Selected projects and rules apply to manual checks and unread GitHub issues and pull requests. In-app alerts stay available.",
   "desktop.default": "Permission required.",
