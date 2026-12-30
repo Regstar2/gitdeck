@@ -1,3 +1,4 @@
+import { weekly } from "./weekly";
 import { historyReport } from "./historyReport";
 import { day, plan, type Work } from "../utils/recovery";
 import { collectionSummary } from "./snapshots";
@@ -216,6 +217,7 @@ export function snapshot() {
 export function registerSync(router: AppRouter) {
   router.get("/api/analytics-history", ctx => {
     const { ids, events } = snapshot();
+    if (ctx.url.searchParams.has("weekly")) return weekly(ctx, events);
     return historyReport(ctx, ids, events);
   });
   router.get("/api/analytics-sync", async ({ res }) => sendJson(res, 200, snapshot()));

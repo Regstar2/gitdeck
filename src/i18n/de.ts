@@ -1,6 +1,8 @@
 import type { en } from "./en";
 
 export const de: Partial<Record<keyof typeof en, string>> = {
+  "weekly.current": "Laufende Woche (unvollständig)",
+  "weekly.now": "Aktuell",
   "desktop.title": "Browserbenachrichtigungen",
   "desktop.help": "Erfordert Erlaubnis und offenen Posteingang im unterstützten Browser. Die Auswahl gilt für manuelle Prüfungen und ungelesene GitHub-Issues und PRs. Meldungen in der App bleiben verfügbar.",
   "desktop.default": "Erlaubnis erforderlich.",

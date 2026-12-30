@@ -5,6 +5,7 @@ import { useI18n } from "../../i18n/I18nProvider";
 import type { TranslationKey } from "../../i18n/translations";
 
 interface DailyDigestViewProps {
+  weekly?: React.ReactNode;
   digests: DailyDigestEntry[];
   period: DigestPeriod;
   onPeriodChange: (period: DigestPeriod) => void;
@@ -36,7 +37,7 @@ function formatDigestDate(date: string, period: DigestPeriod, t: (key: Translati
   return d.toLocaleDateString(browserLocale());
 }
 
-export function DailyDigestView({ digests, period, onPeriodChange }: DailyDigestViewProps) {
+export function DailyDigestView({ weekly, digests, period, onPeriodChange }: DailyDigestViewProps) {
   const { t } = useI18n();
   async function copyDigest(digest: DailyDigestEntry) {
     await navigator.clipboard.writeText(buildDailyDigestMarkdown(digest));
@@ -61,7 +62,7 @@ export function DailyDigestView({ digests, period, onPeriodChange }: DailyDigest
         </div>
         <span className="digest-period-hint">{t(PERIOD_DELTA_LABEL_KEYS[period])}</span>
       </div>
-      {!digests.length ? (
+      {period === "week" && weekly ? weekly : !digests.length ? (
         <div className="empty">
           <div className="big">{t("digest.empty", { period: t(PERIOD_LABEL_KEYS[period]).toLowerCase() })}</div>
           <div>{t("digest.emptyText")}</div>

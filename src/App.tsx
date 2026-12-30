@@ -1,3 +1,4 @@
+import { WeeklyDigest } from "./components/WeeklyDigest";
 import { OfflineBoundary } from "./components/Offline";
 import { AnalyticsSync } from "./components/AnalyticsSync";
 import { AnalyticsSummary } from "./components/views/AnalyticsSummary";
@@ -353,7 +354,7 @@ function AccountApp() {
 
   useEffect(() => {
     if (authState !== "authenticated") return;
-    if (tab !== "digests") return;
+    if (tab !== "digests" || (digestPeriod === "week" && activeAccount?.providerKind === "github")) return;
     const cacheKey = digestPeriod === "day" ? CACHE_KEY.digests : `${CACHE_KEY.digests}?period=${digestPeriod}`;
     const cached = peek<DailyDigestsData>(cacheKey);
     setDigestsLoaded(Boolean(cached));
@@ -1188,14 +1189,17 @@ function AccountApp() {
 
           {tab === "digests" ? (
             <div className="view-digests" style={{ display: "block" }}>
-              <section className="stats">
+              {(digestPeriod !== "week" || !milestonesEnabled) && <section className="stats">
                 <div className="stat"><div className="k">{digestPeriod === "day" ? t("stats.digestDays") : digestPeriod === "week" ? t("stats.digestWeeks") : t("stats.digestMonths")}</div><div className="v">{countText(dailyDigests.length, digestsLoaded)}</div><div className="sub">{digestPeriod === "day" ? t("stats.daysWithSavedSnapshots") : t("stats.periodsAggregated")}</div></div>
                 <div className="stat"><div className="k">{t("stats.latestIssueDelta")}</div><div className="v">{!digestsLoaded ? t("common.loading") : dailyDigests[0] ? `${dailyDigests[0].issueDelta >= 0 ? "+" : ""}${formatNumber(dailyDigests[0].issueDelta)}` : "0"}</div><div className="sub">{t("stats.vsPrevious", { period: digestPeriod === "day" ? t("period.day") : t(`period.${digestPeriod}`) })}</div></div>
                 <div className="stat"><div className="k">{t("stats.latestStarsDelta")}</div><div className="v">{!digestsLoaded ? t("common.loading") : dailyDigests[0] ? `${dailyDigests[0].starsDelta >= 0 ? "+" : ""}${formatNumber(dailyDigests[0].starsDelta)}` : "0"}</div><div className="sub">{t("stats.vsPrevious", { period: digestPeriod === "day" ? t("period.day") : t(`period.${digestPeriod}`) })}</div></div>
                 <div className="stat"><div className="k">{t("stats.latestStaleDelta")}</div><div className="v">{!digestsLoaded ? t("common.loading") : dailyDigests[0] ? `${dailyDigests[0].staleIssueDelta >= 0 ? "+" : ""}${formatNumber(dailyDigests[0].staleIssueDelta)}` : "0"}</div><div className="sub">{t("stats.vsPrevious", { period: digestPeriod === "day" ? t("period.day") : t(`period.${digestPeriod}`) })}</div></div>
                 <div className="stat"><div className="k">{t("alerts.totalAlerts")}</div><div className="v">{!digestsLoaded ? t("common.loading") : dailyDigests[0] ? formatNumber(dailyDigests[0].securityAlertsCount) : "0"}</div><div className="sub">{!digestsLoaded ? t("common.loading") : dailyDigests[0] ? t("digest.securityRepos", { count: formatNumber(dailyDigests[0].securityReposCount) }) : t("digest.securityUnavailable")}</div></div>
-              </section>
-              <DailyDigestView digests={dailyDigests} period={digestPeriod} onPeriodChange={setDigestPeriod} />
+              </section>}
+              <DailyDigestView weekly={milestonesEnabled ? reposLoaded && loadedScope === filterScope && activeAccount?.sessionId
+                ? <WeeklyDigest key={JSON.stringify([activeAccount.sessionId, filteredRepos.map(r => [r.id, r.nameWithOwner])])}
+                  repos={filteredRepos} session={activeAccount.sessionId} account={authLogin ?? ""} />
+                : <div>{t("common.loading")}</div> : undefined} digests={dailyDigests} period={digestPeriod} onPeriodChange={setDigestPeriod} />
             </div>
           ) : null}
 
