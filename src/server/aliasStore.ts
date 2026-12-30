@@ -1,3 +1,4 @@
+import { historyPath, sessionState } from "./analyticsSession";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { DATA_DIR } from "./config";
@@ -7,28 +8,19 @@ const MAX_ALIASES_PER_REPO = 10;
 
 type AliasFile = Record<string, string[]>;
 
-let cache: AliasFile | null = null;
-let loadPromise: Promise<AliasFile> | null = null;
+const aliases = sessionState<{ loaded?: Promise<AliasFile> }>(() => ({}));
 
-async function load(): Promise<AliasFile> {
-  if (cache) return cache;
-  if (loadPromise) return loadPromise;
-  loadPromise = (async () => {
-    try {
-      const raw = await readFile(ALIASES_PATH, "utf-8");
-      cache = JSON.parse(raw) as AliasFile;
-    } catch {
-      cache = {};
-    }
-    return cache;
-  })();
-  return loadPromise;
+function load(): Promise<AliasFile> {
+  const state = aliases.get();
+  return state.loaded ??= readFile(historyPath(ALIASES_PATH), "utf-8")
+    .then(raw => JSON.parse(raw) as AliasFile)
+    .catch(() => ({}));
 }
 
 async function save(): Promise<void> {
-  if (!cache) return;
+  const file = await load();
   await mkdir(DATA_DIR, { recursive: true });
-  await writeFile(ALIASES_PATH, JSON.stringify(cache));
+  await writeFile(historyPath(ALIASES_PATH), JSON.stringify(file));
 }
 
 export async function getAliases(repo: string): Promise<string[]> {
@@ -57,6 +49,5 @@ export async function removeAlias(repo: string, alias: string): Promise<string[]
 }
 
 export function resetAliasCache(): void {
-  cache = null;
-  loadPromise = null;
+  aliases.clear();
 }

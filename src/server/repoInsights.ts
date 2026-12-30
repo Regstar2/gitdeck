@@ -1,58 +1,80 @@
+import { recordTraffic, readTrafficHistory } from "./trafficHistory";
+import { range } from "../utils/history";
+import { inventory } from "../utils/downloadHistory";
+import { recordDownloads } from "./downloadHistory";
+import { withAnalytics } from "./analyticsRoute";
+import { AccountChanged, memoize } from "./analyticsSession";
+import { getActive } from "./accountStore";
+import { metricRequest } from "./metricRequest";
 import type { IncomingMessage, ServerResponse } from "node:http";
-import type { GhIssue, GhRepo, RepoInsight } from "../types/github";
+import type { GhIssue, GhRepo, RepoInsight, TrafficPoint } from "../types/github";
 import { buildRepoInsight } from "../utils/insights";
 import { fetchRepoSecuritySummary } from "./securityAlerts";
 import { getIssuesCached, getReposCached } from "./dashboardData";
 import { ghApiJson, restApiPaginate } from "./githubClient";
 import { sendJsonCacheable } from "./http";
 
-interface ReleaseAssetApi {
-  download_count: number;
+import { downloads, windowTotal, type ReleaseInput } from "../utils/downloads";
+
+function timed<T>(result: T) {
+  return { result, time: new Date().toISOString() };
 }
 
-interface ReleaseApi {
-  published_at: string | null;
-  assets?: ReleaseAssetApi[];
-}
-
-async function fetchReleases(repo: string) {
-  const result = await restApiPaginate<ReleaseApi>(`/repos/${repo}/releases?per_page=100`);
-  if (!result.ok) return { ok: false as const, error: result.error };
-  return { ok: true as const, data: result.data };
-}
-
-async function fetchInsightForRepo(repo: GhRepo, issues: GhIssue[]): Promise<RepoInsight> {
-  const [views, releases, security] = await Promise.all([
-    ghApiJson(`/repos/${repo.nameWithOwner}/traffic/views`),
-    fetchReleases(repo.nameWithOwner),
-    fetchRepoSecuritySummary(repo.nameWithOwner),
+async function fetchInsightForRepo(repo: GhRepo, issues: GhIssue[], includeClones: boolean): Promise<RepoInsight> {
+  const [{ result: views, time }, { releases, observedAt }, security, cloneResponse] = await Promise.all([
+    metricRequest(ghApiJson(`/repos/${repo.nameWithOwner}/traffic/views`)).then(timed),
+    metricRequest(restApiPaginate<ReleaseInput>(`/repos/${repo.nameWithOwner}/releases?per_page=100`))
+      .then(releases => ({ releases, observedAt: new Date().toISOString() })),
+    fetchRepoSecuritySummary(repo.nameWithOwner).catch(() => ({ totalOpen: 0, unavailable: true })),
+    includeClones ? metricRequest(ghApiJson(`/repos/${repo.nameWithOwner}/traffic/clones`)).then(timed) : null,
   ]);
-  const releaseList = releases.ok ? releases.data : [];
-  const totalDownloads = releaseList.reduce((sum, release) => (
-    sum + (release.assets ?? []).reduce((assetSum, asset) => assetSum + (asset.download_count || 0), 0)
-  ), 0);
-  const recentDownloads = releaseList
-    .filter((release) => release.published_at && Date.now() - new Date(release.published_at).getTime() <= 30 * 86_400_000)
-    .reduce((sum, release) => sum + (release.assets ?? []).reduce((assetSum, asset) => assetSum + (asset.download_count || 0), 0), 0);
-  const latestReleasePublishedAt = releaseList
-    .map((release) => release.published_at)
-    .filter((value): value is string => Boolean(value))
-    .sort((a, b) => Date.parse(b) - Date.parse(a))[0] ?? null;
+  const clones = cloneResponse?.result;
+  try {
+    await recordTraffic(repo, {
+      views: views.ok ? { points: (views.data as { views?: unknown } | null)?.views, observedAt: time } : undefined,
+      clones: cloneResponse && clones?.ok
+        ? { points: (clones.data as { clones?: unknown } | null)?.clones, observedAt: cloneResponse.time } : undefined,
+    });
+  } catch (error) {
+    if (error instanceof AccountChanged) throw error;
+    console.warn("Could not save traffic history");
+  }
+  const stats = releases.ok ? downloads(releases.data) : null;
+  try {
+    await recordDownloads(repo, inventory(stats, observedAt));
+  } catch (error) {
+    if (error instanceof AccountChanged) throw error;
+    console.warn("Could not save release download history");
+  }
+  const totalDownloads = stats?.total ?? null;
+  const recentDownloads = stats && totalDownloads !== null ? windowTotal(stats.releases, 30) : null;
+  const latestReleasePublishedAt = stats?.releases.length
+    ? new Date(stats.releases[0].published).toISOString() : null;
 
-  const viewData = views.ok ? (views.data as { count?: number; uniques?: number } | null) : null;
+  const viewData = views.ok ? (views.data as { count?: number; uniques?: number; views?: TrafficPoint[] } | null) : null;
 
-  return buildRepoInsight({
+  const insight = buildRepoInsight({
+    viewsError: views.ok ? null : views.error,
+    releasesError: releases.ok ? null : releases.error,
     repo,
     issues,
-    viewsCount: viewData?.count ?? 0,
-    viewsUniques: viewData?.uniques ?? 0,
-    releaseCount: releaseList.length,
+    viewsCount: viewData?.count ?? null,
+    viewsUniques: viewData?.uniques ?? null,
+    releaseCount: stats && totalDownloads !== null ? stats.releases.length : null,
     totalDownloads,
     recentDownloads,
     latestReleasePublishedAt,
     securityAlertsCount: security.totalOpen,
     securityAlertsUnavailable: security.unavailable,
   });
+  const cloneData = clones?.ok
+    ? clones.data as { count?: number; uniques?: number; clones?: TrafficPoint[] } | null : null;
+  return {
+    ...insight, releaseRows: stats?.releases, releaseHistoryComplete: stats?.historyComplete,
+    viewDays: viewData?.views, cloneDays: cloneData?.clones,
+    clonesCount: cloneData?.count ?? null, clonesUniques: cloneData?.uniques ?? null,
+    clonesError: clones && !clones.ok ? clones.error : null,
+  };
 }
 
 async function mapWithConcurrency<T, R>(items: T[], concurrency: number, worker: (item: T) => Promise<R>): Promise<R[]> {
@@ -71,8 +93,12 @@ async function mapWithConcurrency<T, R>(items: T[], concurrency: number, worker:
 }
 
 const INSIGHTS_TTL_MS = 15 * 60 * 1000;
-let insightsCache: { value: { ok: true; generatedAt: string; insights: RepoInsight[] }; expiresAt: number } | null = null;
-let inflight: Promise<{ ok: true; generatedAt: string; insights: RepoInsight[] } | { ok: false; error: string }> | null = null;
+const insightsStore = memoize(INSIGHTS_TTL_MS, buildRepoInsights);
+let generation = 0;
+export function invalidateInsights() {
+  generation++;
+  insightsStore.invalidate();
+}
 
 async function buildRepoInsights(forceFresh: boolean, requestedRepos?: Set<string>) {
   const [repos, issues] = await Promise.all([getReposCached(forceFresh), getIssuesCached(forceFresh)]);
@@ -80,7 +106,7 @@ async function buildRepoInsights(forceFresh: boolean, requestedRepos?: Set<strin
   if (!issues.ok) return issues;
 
   const activeRepos = repos.repos.filter((repo) => !repo.isArchived && (!requestedRepos || requestedRepos.has(repo.nameWithOwner)));
-  const insights = await mapWithConcurrency(activeRepos, 6, async (repo) => fetchInsightForRepo(repo, issues.issues));
+  const insights = await mapWithConcurrency(activeRepos, 6, async (repo) => fetchInsightForRepo(repo, issues.issues, !requestedRepos));
   return {
     ok: true as const,
     generatedAt: new Date().toISOString(),
@@ -89,24 +115,39 @@ async function buildRepoInsights(forceFresh: boolean, requestedRepos?: Set<strin
 }
 
 export async function getRepoInsightsCached(forceFresh: boolean) {
-  if (!forceFresh && insightsCache && insightsCache.expiresAt > Date.now()) return insightsCache.value;
-  if (inflight) return inflight;
-
-  inflight = buildRepoInsights(forceFresh).then((result) => {
-    if (result.ok) insightsCache = { value: result, expiresAt: Date.now() + INSIGHTS_TTL_MS };
-    return result;
-  }).finally(() => {
-    inflight = null;
-  });
-
-  return inflight;
+  return withAnalytics(() => insightsStore.get(forceFresh));
 }
 
 export async function handleRepoInsights(req: IncomingMessage, res: ServerResponse, u: URL): Promise<void> {
+  const version = generation;
+  const account = await getActive();
+  if (!account || account.providerKind !== "github") {
+    return sendJsonCacheable(req, res, account ? 403 : 401, { ok: false, error: "GitHub account required" });
+  }
   const fresh = u.searchParams.get("fresh") === "1";
   const requestedRepos = new Set(u.searchParams.getAll("repo").filter(Boolean));
+  if (u.searchParams.get("history") === "traffic") {
+    const from = u.searchParams.get("from") ?? "";
+    const to = u.searchParams.get("to") ?? "";
+    try {
+      range([], from, to);
+      if (requestedRepos.size !== 1 || to > new Date().toISOString().slice(0, 10)) throw new RangeError();
+    } catch {
+      return sendJsonCacheable(req, res, 400, { ok: false, error: "Invalid repository or UTC range" });
+    }
+    const result = await withAnalytics(async () => {
+      const repos = await getReposCached(false);
+      if (!repos.ok) return repos;
+      const repo = repos.repos.find(item => requestedRepos.has(item.nameWithOwner));
+      if (!repo) return null;
+      return { ok: true, history: await readTrafficHistory(repo, from, to) };
+    });
+    if (version !== generation) return sendJsonCacheable(req, res, 409, { ok: false, error: "Account changed" });
+    return sendJsonCacheable(req, res, result ? (result.ok ? 200 : 500) : 404, result ?? { ok: false });
+  }
   const payload = requestedRepos.size
     ? await buildRepoInsights(fresh, requestedRepos)
     : await getRepoInsightsCached(fresh);
+  if (version !== generation) return sendJsonCacheable(req, res, 409, { ok: false, error: "Account changed" });
   sendJsonCacheable(req, res, payload.ok ? 200 : 500, payload);
 }

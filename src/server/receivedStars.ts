@@ -1,3 +1,4 @@
+import { sessionState } from "./analyticsSession";
 import type { ReceivedStarsData, StargazerNode } from "../types/github";
 import { mergeReceivedStars, reposToExtend, type RepoStargazers } from "../utils/stars";
 import { getActive as getActiveAccount } from "./accountStore";
@@ -95,13 +96,11 @@ async function build(token: string): Promise<ReceivedStarsResult> {
 }
 
 interface StarsCache {
-  accountId: string;
-  token: string;
   result?: { value: ReceivedStarsData; expiresAt: number };
   inflight?: Promise<ReceivedStarsResult>;
 }
 
-let cache: StarsCache | null = null;
+const stars = sessionState(() => new WeakMap<object, StarsCache>());
 
 export async function getReceivedStarsCached(forceFresh: boolean): Promise<ReceivedStarsResult> {
   const account = await getActiveAccount();
@@ -110,13 +109,12 @@ export async function getReceivedStarsCached(forceFresh: boolean): Promise<Recei
 
   // Keep the entire request, including later pages, bound to one credential.
   // Invalidating detaches the entry so a late response can only update its own cache.
-  if (!cache || cache.accountId !== account.id || cache.token !== account.accessToken) {
-    cache = { accountId: account.id, token: account.accessToken };
-  }
-  const entry = cache;
+  const state = stars.get();
+  const entry: StarsCache = state.get(account) ?? {};
+  state.set(account, entry);
   if (!forceFresh && entry.result && entry.result.expiresAt > Date.now()) return entry.result.value;
   if (entry.inflight) return entry.inflight;
-  entry.inflight = build(entry.token);
+  entry.inflight = build(account.accessToken);
   try {
     const value = await entry.inflight;
     if (value.ok) entry.result = { value, expiresAt: Date.now() + TTL_MS };
@@ -127,5 +125,5 @@ export async function getReceivedStarsCached(forceFresh: boolean): Promise<Recei
 }
 
 export function invalidateReceivedStarsCache(): void {
-  cache = null;
+  stars.clear();
 }

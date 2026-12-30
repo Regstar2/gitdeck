@@ -1,10 +1,11 @@
 import type { DailyDigestEntry, DigestPeriod } from "../../types/github";
 import { buildDailyDigestMarkdown } from "../../utils/digests";
-import { formatNumber } from "../../utils/format";
+import { formatNumber, browserLocale } from "../../utils/format";
 import { useI18n } from "../../i18n/I18nProvider";
 import type { TranslationKey } from "../../i18n/translations";
 
 interface DailyDigestViewProps {
+  weekly?: React.ReactNode;
   digests: DailyDigestEntry[];
   period: DigestPeriod;
   onPeriodChange: (period: DigestPeriod) => void;
@@ -25,18 +26,18 @@ const PERIOD_DELTA_LABEL_KEYS: Record<DigestPeriod, TranslationKey> = {
 function formatDigestDate(date: string, period: DigestPeriod, t: (key: TranslationKey, replacements?: Record<string, string | number>) => string): string {
   const d = new Date(`${date}T00:00:00`);
   if (period === "month") {
-    return d.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+    return d.toLocaleDateString(browserLocale(), { month: "long", year: "numeric" });
   }
   if (period === "week") {
     const start = new Date(d);
     start.setDate(d.getDate() - 6);
     const fmt: Intl.DateTimeFormatOptions = { month: "short", day: "numeric" };
-    return t("digest.weekOf", { from: start.toLocaleDateString(undefined, fmt), to: d.toLocaleDateString(undefined, fmt) });
+    return t("digest.weekOf", { from: start.toLocaleDateString(browserLocale(), fmt), to: d.toLocaleDateString(browserLocale(), fmt) });
   }
-  return d.toLocaleDateString();
+  return d.toLocaleDateString(browserLocale());
 }
 
-export function DailyDigestView({ digests, period, onPeriodChange }: DailyDigestViewProps) {
+export function DailyDigestView({ weekly, digests, period, onPeriodChange }: DailyDigestViewProps) {
   const { t } = useI18n();
   async function copyDigest(digest: DailyDigestEntry) {
     await navigator.clipboard.writeText(buildDailyDigestMarkdown(digest));
@@ -61,7 +62,7 @@ export function DailyDigestView({ digests, period, onPeriodChange }: DailyDigest
         </div>
         <span className="digest-period-hint">{t(PERIOD_DELTA_LABEL_KEYS[period])}</span>
       </div>
-      {!digests.length ? (
+      {period === "week" && weekly ? weekly : !digests.length ? (
         <div className="empty">
           <div className="big">{t("digest.empty", { period: t(PERIOD_LABEL_KEYS[period]).toLowerCase() })}</div>
           <div>{t("digest.emptyText")}</div>

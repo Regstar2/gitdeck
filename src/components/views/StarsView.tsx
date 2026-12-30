@@ -11,7 +11,7 @@ import {
   type StarCount,
   type StarPeriod,
 } from "../../utils/stars";
-import { formatNumber, formatRelativeTime } from "../../utils/format";
+import { formatNumber, formatRelativeTime, browserLocale } from "../../utils/format";
 import { Avatar } from "../common/Avatar";
 import { BookIcon, ChevronIcon, StarIcon } from "../common/Icons";
 import { useI18n } from "../../i18n/I18nProvider";
@@ -80,7 +80,7 @@ function StarEvent({ star, kind, now, formatters, repo, onRepoClick }: StarEvent
         <a className="star-user" href={star.user.url} target="_blank" rel="noreferrer">{star.user.login}</a>
         <RepoChip star={star} repo={repo} onRepoClick={onRepoClick} />
       </div>
-      <time className="star-when" dateTime={star.starredAt} title={new Date(star.starredAt).toLocaleString()}>
+      <time className="star-when" dateTime={star.starredAt} title={new Date(star.starredAt).toLocaleString(browserLocale())}>
         <span>{formatWhen(star, kind, formatters)}</span>
         {fresh ? <span className="star-ago">{formatRelativeTime(star.starredAt, now)}</span> : null}
       </time>
@@ -111,7 +111,7 @@ function RepoGroup({ group, openLabel, kind, now, formatters, repo, onRepoClick 
               {hidden > 0 ? <span className="star-stack-more">+{formatNumber(hidden)}</span> : null}
             </span>
           </span>
-          <time className="star-when" dateTime={latest.starredAt} title={new Date(latest.starredAt).toLocaleString()}>
+          <time className="star-when" dateTime={latest.starredAt} title={new Date(latest.starredAt).toLocaleString(browserLocale())}>
             <span>{formatWhen(latest, kind, formatters)}</span>
             {fresh ? <span className="star-ago">{formatRelativeTime(latest.starredAt, now)}</span> : null}
           </time>
@@ -123,7 +123,7 @@ function RepoGroup({ group, openLabel, kind, now, formatters, repo, onRepoClick 
               <li key={`${star.user.login}-${star.starredAt}`}>
                 <Avatar login={star.user.login} avatarUrl={star.user.avatarUrl} size={22} />
                 <a className="star-user" href={star.user.url} target="_blank" rel="noreferrer">{star.user.login}</a>
-                <time dateTime={star.starredAt} title={new Date(star.starredAt).toLocaleString()}>{formatWhen(star, kind, formatters)}</time>
+                <time dateTime={star.starredAt} title={new Date(star.starredAt).toLocaleString(browserLocale())}>{formatWhen(star, kind, formatters)}</time>
               </li>
             ))}
           </ul>

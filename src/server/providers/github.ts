@@ -1,3 +1,6 @@
+import { quota } from "../../utils/quota";
+import { providerRead, partial } from "../syncBudget";
+import { readTopics, type TopicConnection } from "../../utils/topics";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { readUpstreamJson, requireUpstreamJson } from "../upstream";
@@ -196,18 +199,24 @@ export class GitHubProvider implements Provider {
 
   async fetchIdentity(token: string): Promise<ProviderIdentity> {
     const response = await fetch(`${this.config.baseUrl}/user`, {
+      signal: AbortSignal.timeout(15000),
       headers: {
         Accept: "application/vnd.github+json",
         "User-Agent": this.config.userAgent,
         Authorization: `Bearer ${token}`,
       },
     });
-    const identity = await readUpstreamJson<{ login?: string; avatar_url?: string; html_url?: string } | null>(this.config.label, response);
+    const failure = quota(response).reason;
+    if (failure === "transient" || failure === "throttled") {
+      throw Object.assign(new Error("Identity unavailable"), { connectivity: failure });
+    }
+    const identity = await readUpstreamJson<{ id?: number | string; login?: string; avatar_url?: string; html_url?: string } | null>(this.config.label, response);
     if (!identity.ok) {
       return { login: "", scope: response.headers.get("x-oauth-scopes") };
     }
     const data = identity.data ?? {};
     return {
+      id: data.id,
       login: data.login ?? "",
       scope: response.headers.get("x-oauth-scopes"),
       avatarUrl: data.avatar_url ?? null,
@@ -245,7 +254,7 @@ export class GitHubProvider implements Provider {
 
   private async restGet<T>(account: Account, path: string): Promise<{ ok: true; data: T; status: number } | { ok: false; status: number; error: string }> {
     const url = path.startsWith("http") ? path : `${this.config.baseUrl}${path.startsWith("/") ? path : `/${path}`}`;
-    const response = await fetch(url, { headers: this.restHeaders(account) });
+    const response = await providerRead(url, { headers: this.restHeaders(account) });
     if (response.status === 204) return { ok: true, data: null as T, status: 204 };
     const text = await response.text();
     if (!response.ok) return { ok: false, status: response.status, error: text || `HTTP ${response.status}` };
@@ -260,7 +269,7 @@ export class GitHubProvider implements Provider {
     options?: { tolerateErrors?: boolean },
   ): Promise<T> {
     const url = this.config.graphqlUrl ?? `${this.config.baseUrl}/graphql`;
-    const response = await fetch(url, {
+    const response = await providerRead(url, {
       method: "POST",
       headers: {
         Authorization: `Bearer ${account.accessToken}`,
@@ -268,7 +277,7 @@ export class GitHubProvider implements Provider {
         "User-Agent": this.config.userAgent,
       },
       body: JSON.stringify({ query, variables }),
-    });
+    }, true);
     if (response.status === 401) throw new GitHubAuthRequiredError();
     if (response.status === 403 || response.status === 429) {
       const text = await response.text();
@@ -329,23 +338,39 @@ export class GitHubProvider implements Provider {
     const collected: GhRepo[] = [];
     let cursor: string | null = null;
     for (let page = 0; page < 10; page++) {
-      let data: RepoListResponse;
-      try {
-        data = await this.gqlCall<RepoListResponse>(account, REPO_LIST_QUERY, { owner, cursor });
-      } catch {
-        return collected;
+      let data: RepoListResponse | undefined;
+      // Preserve the other connection when only one optional field is unsupported.
+      for (const query of [
+        REPO_LIST_QUERY,
+        REPO_LIST_QUERY.replace("watchers { totalCount }", ""),
+        REPO_LIST_QUERY.replace("releases { totalCount }", ""),
+        REPO_LIST_QUERY.replace(/(watchers|releases) { totalCount }/g, ""),
+      ]) {
+        try {
+          data = await this.gqlCall<RepoListResponse>(account, query, { owner, cursor });
+          break;
+        } catch (error) {
+          if (!/undefinedField|cannot query field|doesn.t exist/i.test(String(error))) break;
+          // A partial page must not erase already collected repositories.
+        }
       }
+      if (!data) { partial(); return collected; }
       const owned = data.repositoryOwner?.repositories;
-      if (!owned) return collected;
+      if (!owned) { partial(); return collected; }
       for (const node of owned.nodes) {
         collected.push({
+          id: node.id,
           nameWithOwner: node.nameWithOwner,
           name: node.name,
           owner: node.owner,
           description: node.description,
           stargazerCount: node.stargazerCount,
           forkCount: node.forkCount,
-          openIssueCount: node.issues.totalCount,
+          releaseTotal: node.releases?.totalCount,
+          subscriberCount: node.watchers?.totalCount,
+          openIssueCount: node.issues?.totalCount,
+          openPrCount: node.pullRequests?.totalCount,
+          topics: readTopics(node.repositoryTopics),
           primaryLanguage: node.primaryLanguage,
           updatedAt: node.updatedAt,
           pushedAt: node.pushedAt,
@@ -360,7 +385,7 @@ export class GitHubProvider implements Provider {
       }
       if (!owned.pageInfo.hasNextPage) break;
       cursor = owned.pageInfo.endCursor;
-      if (!cursor) break;
+      if (!cursor || page === 9) { partial(); break; }
     }
     return collected;
   }
@@ -397,6 +422,7 @@ export class GitHubProvider implements Provider {
           labels: node.labels?.nodes ?? [],
           commentsCount: node.comments?.totalCount ?? 0,
           assignees: node.assignees?.nodes ?? [],
+          milestone: node.milestone,
           boards: withBoards ? openBoards(node.projectItems?.nodes) : undefined,
         });
       }
@@ -588,10 +614,14 @@ query($owner: String!, $cursor: String) {
     repositories(first: 100, after: $cursor, ownerAffiliations: [OWNER]) {
       pageInfo { endCursor hasNextPage }
       nodes {
-        nameWithOwner name
+        id nameWithOwner name
         owner { login avatarUrl }
         description stargazerCount forkCount
+        releases { totalCount }
+        watchers { totalCount }
         issues(states: OPEN) { totalCount }
+        pullRequests(states: OPEN) { totalCount }
+        repositoryTopics(first: 20) { totalCount nodes { topic { name } } }
         primaryLanguage { name }
         updatedAt pushedAt
         visibility
@@ -619,6 +649,7 @@ query($q: String!, $cursor: String) {
         repository { name nameWithOwner }
         labels(first: 20) { nodes { name color description } }
         comments { totalCount }
+        milestone { number title }
         assignees(first: 10) { nodes { login url avatarUrl } }${extraIssueFields}
       }
     }
@@ -670,6 +701,7 @@ const PR_SEARCH_QUERY = pullRequestSearchQuery(false);
 const PR_SEARCH_WITH_CHECKS_QUERY = pullRequestSearchQuery(true);
 
 interface IssueSearchNode {
+  milestone?: GhIssue["milestone"];
   __typename: string;
   number: number;
   title: string;
@@ -722,13 +754,18 @@ interface PullRequestSearchResponse {
 }
 
 interface RepoNode {
+  id: string;
   nameWithOwner: string;
   name: string;
   owner: { login: string; avatarUrl?: string };
   description: string | null;
   stargazerCount: number;
   forkCount: number;
-  issues: { totalCount: number };
+  releases?: { totalCount: number } | null;
+  watchers?: { totalCount: number } | null;
+  issues?: { totalCount: number };
+  pullRequests?: { totalCount: number };
+  repositoryTopics?: TopicConnection | null;
   primaryLanguage: { name: string } | null;
   updatedAt: string;
   pushedAt: string;

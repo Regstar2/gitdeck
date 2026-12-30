@@ -1,3 +1,4 @@
+import { providerRead, partial } from "../syncBudget";
 import type {
   GhIssue,
   GhNotification,
@@ -119,7 +120,7 @@ function headers(account: Account, config: ProviderConfig): Record<string, strin
 
 async function rest<T>(account: Account, config: ProviderConfig, path: string, init?: RequestInit): Promise<RestResult<T>> {
   const url = path.startsWith("http") ? path : `${config.baseUrl}${path.startsWith("/") ? path : `/${path}`}`;
-  const response = await fetch(url, {
+  const response = await providerRead(url, {
     ...init,
     headers: { ...headers(account, config), ...((init?.headers as Record<string, string>) ?? {}) },
   });
@@ -134,6 +135,7 @@ async function paginate<T>(account: Account, config: ProviderConfig, path: strin
     if (!result.ok) return result;
     collected.push(...result.data);
     if (result.data.length < 100) break;
+    if (page === maxPages) partial();
   }
   return { ok: true, status: 200, data: collected };
 }
@@ -151,6 +153,7 @@ function permission(project: GitLabProject): string | null {
 
 function normalizeRepo(project: GitLabProject): GhRepo {
   return {
+    id: project.id,
     nameWithOwner: project.path_with_namespace,
     name: project.name,
     owner: {
@@ -158,9 +161,11 @@ function normalizeRepo(project: GitLabProject): GhRepo {
       avatarUrl: project.namespace.avatar_url ?? undefined,
     },
     description: project.description,
+    ...(project.star_count == null && { starsMissing: true }),
+    ...(project.forks_count == null && { forksMissing: true }),
     stargazerCount: project.star_count ?? 0,
     forkCount: project.forks_count ?? 0,
-    openIssueCount: project.open_issues_count ?? 0,
+    openIssueCount: project.open_issues_count ?? undefined,
     primaryLanguage: null,
     updatedAt: project.last_activity_at,
     pushedAt: project.last_activity_at,

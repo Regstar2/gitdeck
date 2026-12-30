@@ -67,6 +67,7 @@ export type DeviceFlowPoll =
   | { status: "error"; error: string };
 
 export interface ProviderIdentity {
+  id?: number | string;
   login: string;
   scope: string | null;
   avatarUrl?: string | null;

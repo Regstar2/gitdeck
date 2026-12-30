@@ -1,3 +1,15 @@
+import { SavedViews, ViewContext } from "./components/SavedViews";
+import { analyticsDefaults, closedDefaults, unavailable, viewKey, type View } from "./utils/savedViews";
+import { WeeklyDigest } from "./components/WeeklyDigest";
+import { OfflineBoundary } from "./components/Offline";
+import { AnalyticsSync } from "./components/AnalyticsSync";
+import { AnalyticsSummary } from "./components/views/AnalyticsSummary";
+import { LabelBoard } from "./components/views/LabelBoard";
+import { topicView } from "./utils/topics";
+import { groupPins, pinKey, pinScope, readPins, savePins } from "./utils/pins";
+import { OverviewView } from "./components/views/OverviewView";
+import { summarize } from "./utils/overview";
+import { MilestonesView } from "./components/views/MilestonesView";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -27,6 +39,7 @@ import { BoardIcon, BookIcon, ExportIcon, InboxIcon, IssueIcon, LoadingIcon, Pul
 import { IssueList } from "./components/views/IssueList";
 import { PullRequestList } from "./components/views/PullRequestList";
 import { DailyDigestView } from "./components/views/DailyDigestView";
+import { ProjectAlerts } from "./components/ProjectAlerts";
 import { InboxView } from "./components/views/InboxView";
 import { InsightsView } from "./components/views/InsightsView";
 import { RepoGrid } from "./components/views/RepoGrid";
@@ -47,6 +60,7 @@ import type {
 } from "./types/github";
 import { buildInboxItems, INBOX_MAILBOXES, matchesInboxMailbox, mergeNotifications, type InboxMailbox } from "./utils/inbox";
 import {
+  selectIssueMilestone,
   buildIssueFacets,
   buildPullRequestFacets,
   buildRepoFacets,
@@ -71,7 +85,7 @@ import { useI18n } from "./i18n/I18nProvider";
 import { useAccounts, useCapability } from "./contexts/AccountContext";
 import { useDashboardData } from "./hooks/useDashboardData";
 
-type Tab = "inbox" | "repos" | "issues" | "prs" | "kanban" | "insights" | "alerts" | "ci" | "digests" | "stars";
+type Tab = "inbox" | "repos" | "issues" | "prs" | "kanban" | "insights" | "alerts" | "ci" | "digests" | "stars" | "milestones" | "overview";
 type Theme = "dark" | "light" | "auto";
 type TextSize = "small" | "normal" | "large";
 
@@ -85,6 +99,8 @@ const TAB_ROUTES: Record<Tab, string> = {
   alerts: "/alerts",
   ci: "/ci",
   digests: "/daily",
+  overview: "/overview",
+  milestones: "/milestones",
   stars: "/stars",
 };
 
@@ -168,11 +184,20 @@ function downloadJson(filename: string, rows: unknown[]) {
 type AuthState = "checking" | "anonymous" | "authenticated";
 
 export function App() {
-  const { t } = useI18n();
+  const { active, loading } = useAccounts();
+  if (loading) return null;
+  const app = <AccountApp key={active?.sessionId ?? active?.id ?? "anonymous"} />;
+  return active && active.providerKind === "github" && !active.ephemeral
+    ? <OfflineBoundary key={active.sessionId ?? active.id} account={active}>{app}</OfflineBoundary> : app;
+}
+
+function AccountApp() {
+  const { t, language } = useI18n();
   const countText = (value: number, ready: boolean) => ready ? formatNumber(value) : t("common.loading");
   const projectsEnabled = useCapability("projects");
+  const [milestoneRefresh, setMilestoneRefresh] = useState(0);
   const starsEnabled = useCapability("stargazerHistory");
-  const { active: activeAccount, loading: accountsLoading } = useAccounts();
+  const { active: activeAccount, loading: accountsLoading, refresh: refreshAccounts } = useAccounts();
   const activeAccountId = activeAccount?.id ?? null;
   const location = useLocation();
   const navigate = useNavigate();
@@ -182,12 +207,6 @@ export function App() {
   const repoDetailTab = detailTabFromParams(searchParams);
   const routeMetricKind = metricKindFromParams(searchParams);
 
-  // Read cached filters once — shared across all filter/sort useState initializers below.
-  const [cachedFiltersOnMount] = useState(() => {
-    const raw = readFiltersCache();
-    return raw ? { hydrated: hydrateFilters(raw), sorts: raw.sorts } : null;
-  });
-
   const [authState, setAuthState] = useState<AuthState>("checking");
   const [authLogin, setAuthLogin] = useState<string | null>(null);
   const [authMode, setAuthMode] = useState<"device" | "gh-cli" | "token">("device");
@@ -196,6 +215,9 @@ export function App() {
   const [dailyDigests, setDailyDigests] = useState<DailyDigestEntry[]>([]);
   const [digestPeriod, setDigestPeriod] = useState<DigestPeriod>(() => (localStorage.getItem("gitdeck.digestPeriod") as DigestPeriod) || "day");
   const [ciHealth, setCiHealth] = useState<RepoCIHealth[]>([]);
+  const [generatedAt, setGeneratedAt] = useState("");
+  const [insightAuth, setInsightAuth] = useState(false);
+  const [insightsFailed, setInsightsFailed] = useState(false);
   const [insightsLoaded, setInsightsLoaded] = useState(false);
   const [ciLoaded, setCiLoaded] = useState(false);
   const [receivedStars, setReceivedStars] = useState<ReceivedStarsData | null>(null);
@@ -218,12 +240,12 @@ export function App() {
   const [theme, setTheme] = useState<Theme>(() => (localStorage.getItem("gitdeck.theme") as Theme) || "dark");
   const [textSize, setTextSize] = useState<TextSize>(() => (localStorage.getItem("gitdeck.textSize") as TextSize) || "normal");
   const [hideArchivedNoise, setHideArchivedNoise] = useState(() => localStorage.getItem("gitdeck.hideArchivedNoise") !== "0");
-  const [issueFilters, setIssueFilters] = useState<IssueFilters>(() => cachedFiltersOnMount?.hydrated.issueFilters ?? defaultIssueFilters());
-  const [prFilters, setPrFilters] = useState<PullRequestFilters>(() => cachedFiltersOnMount?.hydrated.prFilters ?? defaultPrFilters());
-  const [repoFilters, setRepoFilters] = useState<RepoFilters>(() => cachedFiltersOnMount?.hydrated.repoFilters ?? defaultRepoFilters());
-  const [issueSort, setIssueSort] = useState(() => cachedFiltersOnMount?.sorts?.issueSort || "updated_desc");
-  const [prSort, setPrSort] = useState(() => cachedFiltersOnMount?.sorts?.prSort || "updated_desc");
-  const [repoSort, setRepoSort] = useState(() => cachedFiltersOnMount?.sorts?.repoSort || "stars_desc");
+  const [issueFilters, setIssueFilters] = useState<IssueFilters>(() => defaultIssueFilters());
+  const [prFilters, setPrFilters] = useState<PullRequestFilters>(() => defaultPrFilters());
+  const [repoFilters, setRepoFilters] = useState<RepoFilters>(() => defaultRepoFilters());
+  const [issueSort, setIssueSort] = useState(() => "updated_desc");
+  const [prSort, setPrSort] = useState(() => "updated_desc");
+  const [repoSort, setRepoSort] = useState(() => "stars_desc");
   // Page numbers are intentionally NOT cached — they're ephemeral positions,
   // not preferences. After a refresh, page 1 is always the correct start.
   const [issuePage, setIssuePage] = useState(1);
@@ -238,6 +260,7 @@ export function App() {
   }, []);
   const handleBaseAccountChange = useCallback(() => {
     setRepoInsights([]);
+    setGeneratedAt("");
     setDailyDigests([]);
     setCiHealth([]);
     setReceivedStars(null);
@@ -265,7 +288,7 @@ export function App() {
   } = useDashboardData({
     authenticated: authState === "authenticated",
     accountsLoading,
-    accountKey: activeAccountId ?? authLogin,
+    accountKey: activeAccount?.sessionId ?? null,
     tab,
     routeRepoName,
     repositoryDetail: repoDetailTab,
@@ -333,7 +356,7 @@ export function App() {
 
   useEffect(() => {
     if (authState !== "authenticated") return;
-    if (tab !== "digests") return;
+    if (tab !== "digests" || (digestPeriod === "week" && activeAccount?.providerKind === "github")) return;
     const cacheKey = digestPeriod === "day" ? CACHE_KEY.digests : `${CACHE_KEY.digests}?period=${digestPeriod}`;
     const cached = peek<DailyDigestsData>(cacheKey);
     setDigestsLoaded(Boolean(cached));
@@ -361,15 +384,17 @@ export function App() {
     resetData();
     try {
       await logoutAuth();
+      void refreshAccounts();
     } catch {
       // ignore — UI flips regardless
     }
     invalidateCache();
     clearStatsCache();
-    clearFiltersCache();
+    clearFiltersCache(filterScope);
     setAuthState("anonymous");
     setAuthLogin(null);
     setRepoInsights([]);
+    setGeneratedAt("");
     setDailyDigests([]);
     setCiHealth([]);
     setReceivedStars(null);
@@ -399,7 +424,7 @@ export function App() {
     document.body.classList.toggle("tab-inbox", tab === "inbox");
     document.body.classList.toggle("tab-issues", tab === "issues");
     document.body.classList.toggle("tab-prs", tab === "prs");
-    document.body.classList.toggle("tab-repos", tab === "repos");
+    document.body.classList.toggle("tab-repos", tab === "repos" || tab === "overview" || tab === "milestones");
     document.body.classList.toggle("tab-kanban", tab === "kanban");
     document.body.classList.toggle("tab-insights", tab === "insights");
     document.body.classList.toggle("tab-alerts", tab === "alerts");
@@ -438,9 +463,11 @@ export function App() {
   useEffect(() => localStorage.setItem("gitdeck.reposPageSize", String(repoPageSize)), [repoPageSize]);
   useEffect(() => localStorage.setItem("gitdeck.inboxPageSize", String(inboxPageSize)), [inboxPageSize]);
 
+  const [feedSession, setFeedSession] = useState<string | null>();
   const refreshNotifications = useCallback(async (fresh = false) => {
     try {
       const data = await fetchNotifications(fresh);
+      setFeedSession(activeAccount?.sessionId);
       setNotifications(data.notifications);
       if (data.pollInterval) setPollInterval(data.pollInterval);
     } catch {
@@ -448,7 +475,7 @@ export function App() {
     } finally {
       setNotificationsLoaded(true);
     }
-  }, []);
+  }, [activeAccount?.sessionId]);
 
   useEffect(() => {
     if (authState !== "authenticated" || tab !== "inbox") return;
@@ -509,10 +536,32 @@ export function App() {
     onMarkAllRead: () => void handleMarkAllRead(),
   };
 
-  // Persist sidebar filters and sort order to localStorage
+  const filterScope = accountsLoading ? "" : activeAccount
+    ? activeAccount.id === "external"
+      ? activeAccount.login ? JSON.stringify([activeAccount.providerKind, activeAccount.providerConfigId, activeAccount.id, activeAccount.login]) : ""
+      : JSON.stringify([activeAccount.providerKind, activeAccount.id])
+    : authLogin ? JSON.stringify(["github", authLogin]) : "";
+  const [loadedScope, setLoadedScope] = useState("");
+  const [labelBoard, setLabelBoard] = useState(false);
+
   useEffect(() => {
-    writeFiltersCache(repoFilters, issueFilters, prFilters, { issueSort, prSort, repoSort });
-  }, [repoFilters, issueFilters, prFilters, issueSort, prSort, repoSort]);
+    const cached = filterScope ? readFiltersCache(filterScope) : null;
+    const filters = cached && hydrateFilters(cached);
+    setRepoFilters(filters?.repoFilters ?? defaultRepoFilters());
+    setIssueFilters(filters?.issueFilters ?? defaultIssueFilters());
+    setPrFilters(filters?.prFilters ?? defaultPrFilters());
+    setIssueSort(cached?.sorts?.issueSort || "updated_desc");
+    setPrSort(cached?.sorts?.prSort || "updated_desc");
+    setRepoSort(cached?.sorts?.repoSort || "stars_desc");
+    setIssuePage(1);
+    setLoadedScope(filterScope);
+  }, [filterScope]);
+
+  useEffect(() => {
+    if (filterScope && filterScope === loadedScope) {
+      writeFiltersCache(repoFilters, issueFilters, prFilters, { issueSort, prSort, repoSort }, filterScope);
+    }
+  }, [filterScope, loadedScope, repoFilters, issueFilters, prFilters, issueSort, prSort, repoSort]);
 
   const userLogin = userLoginValue;
   const archivedRepoNames = useMemo(
@@ -546,15 +595,70 @@ export function App() {
   const repoFacets = useMemo(() => buildRepoFacets(repos), [repos]);
   const boardFilterAvailable = useMemo(() => hasBoards(nonArchivedIssues), [nonArchivedIssues]);
   const insightsByRepo = useMemo(() => new Map(repoInsights.map((insight) => [insight.repo, insight])), [repoInsights]);
-  const filteredIssues = useMemo(() => sortIssues(filterIssues(nonArchivedIssues, issueFilters, userLogin), issueSort), [nonArchivedIssues, issueFilters, issueSort, userLogin]);
+  const milestonesEnabled = activeAccount?.providerKind === "github";
+  const filteredIssues = useMemo(() => {
+    const filters = { ...issueFilters };
+    if (!milestonesEnabled) filters.milestone = undefined;
+    if (!boardFilterAvailable) {
+      filters.boards = new Set();
+      filters.excludedBoards = new Set();
+    }
+    return sortIssues(filterIssues(nonArchivedIssues, filters, userLogin), issueSort);
+  }, [nonArchivedIssues, issueFilters, issueSort, userLogin, milestonesEnabled, boardFilterAvailable]);
   const filteredPullRequests = useMemo(() => sortPullRequests(filterPullRequests(nonArchivedPullRequests, prFilters, userLogin), prSort), [nonArchivedPullRequests, prFilters, prSort, userLogin]);
-  const filteredRepos = useMemo(() => sortRepos(filterRepos(repos, issues, repoFilters), issues, repoSort, insightsByRepo), [repos, issues, repoFilters, repoSort, insightsByRepo]);
+  const effectiveSort = tab === "overview" && repoSort.startsWith("health_") ? "pushed_desc" : repoSort;
+  const scope = activeAccount && !accountsLoading ? pinScope(activeAccount) : "";
+  const initialPins = useMemo(() => scope ? readPins(scope) : new Set<string>(), [scope]);
+  const [selection, setSelection] = useState<{
+    scope: string; pins: Set<string>; only: boolean; temporary: boolean;
+  }>();
+  const { pins, only, temporary } = selection?.scope === scope
+    ? selection : { pins: initialPins, only: false, temporary: false };
+  const renderPin = (repo: GhRepo) => {
+    if (!scope) return null;
+    const key = pinKey(repo);
+    const pinned = pins.has(key);
+    const action = t(pinned ? "pins.remove" : "pins.add");
+    return <button type="button" className={pinned ? "btn primary" : "btn ghost"}
+      aria-label={action + " " + repo.nameWithOwner} aria-pressed={pinned}
+      onKeyDown={event => event.stopPropagation()}
+      onClick={event => {
+        event.stopPropagation();
+        const next = new Set(pins);
+        if (pinned) next.delete(key);
+        else next.add(key);
+        const failed = !savePins(scope, next);
+        setSelection({ scope, pins: next, only, temporary: failed });
+        if (!pinned) setRepoPage(1);
+      }}>{pinned && "✓ "}{action}</button>;
+  };
+  const normalOrder = useMemo(() => sortRepos(filterRepos(repos, issues, repoFilters), issues, effectiveSort, insightsByRepo), [repos, issues, repoFilters, effectiveSort, insightsByRepo]);
+  const orderedRepos = useMemo(() => tab === "repos" || tab === "overview" || tab === "insights"
+    ? groupPins(normalOrder, pins, only) : normalOrder, [tab, normalOrder, pins, only]);
+  const [choices, setChoices] = useState({ ...analyticsDefaults, ...closedDefaults });
+  const [applied, setApplied] = useState("");
+  useEffect(() => {
+    setApplied("");
+    setChoices({ ...analyticsDefaults, ...closedDefaults });
+  }, [tab, scope]);
+  const [revision, reloadView] = useState(0);
+  const [topics, setTopics] = useState(new Set<string>());
+  const [grouped, setGrouped] = useState(false);
+  useEffect(() => {
+    setTopics(new Set());
+    setGrouped(false);
+  }, [scope]);
+  const view = useMemo(() => topicView(orderedRepos, topics), [orderedRepos, topics]);
+  const sortedRepos = tab === "repos" || tab === "insights" ? view.rows : orderedRepos;
+  const topicLabel = (key: string) => key === ":empty" ? t("topics.empty")
+    : key === ":unknown" ? t("topics.unknown") : key;
+  const overview = useMemo(() => tab === "overview" ? summarize(sortedRepos) : null, [tab, sortedRepos]);
+  const filteredRepos = overview?.rows ?? sortedRepos;
+  const scopedInsights = useMemo(() => filteredRepos.flatMap(r => insightsByRepo.get(r.nameWithOwner) ?? []),
+    [filteredRepos, insightsByRepo]);
   const filteredInsights = useMemo(
-    () => filteredRepos
-      .map((repo) => insightsByRepo.get(repo.nameWithOwner))
-      .filter((value): value is RepoInsight => Boolean(value))
-      .filter((insight) => insight.alerts.length || insight.opportunities.length || insight.correlations.length),
-    [filteredRepos, insightsByRepo]
+    () => scopedInsights.filter((insight) => insight.alerts.length || insight.opportunities.length || insight.correlations.length),
+    [scopedInsights]
   );
   const securityInsights = useMemo(
     () => filteredRepos
@@ -569,6 +673,7 @@ export function App() {
   const visibleIssues = filteredIssues.slice((issuePageSafe - 1) * issuePageSize, issuePageSafe * issuePageSize);
   const visiblePullRequests = filteredPullRequests.slice((prPageSafe - 1) * prPageSize, prPageSafe * prPageSize);
   const visibleRepos = filteredRepos.slice((repoPageSafe - 1) * repoPageSize, repoPageSafe * repoPageSize);
+  const hasSelection = filteredRepos.length > 0;
   const repoInsightTargets = tab === "repos"
     ? (repoSort.startsWith("health_")
       ? filteredRepos.map((repo) => repo.nameWithOwner)
@@ -587,12 +692,16 @@ export function App() {
   useEffect(() => {
     if (authState !== "authenticated") return;
     if (tab !== "repos" && tab !== "insights" && tab !== "alerts") return;
+    if (!filterScope || !milestonesEnabled || (tab === "insights" && !hasSelection)) return;
     const targeted = tab === "repos";
     if (targeted && !repoInsightTargets.length) return;
     const cacheKey = targeted
       ? `${CACHE_KEY.insights}?${new URLSearchParams(repoInsightTargets.map((repo) => ["repo", repo])).toString()}`
       : CACHE_KEY.insights;
     const cached = peek<RepoInsightsData>(cacheKey);
+    setInsightAuth(false);
+    setInsightsFailed(false);
+    if (!targeted) setGeneratedAt(cached?.generatedAt ?? "");
     if (!targeted) setInsightsLoaded(Boolean(cached));
     if (cached) {
       if (!targeted) setRepoInsights(cached.insights);
@@ -607,6 +716,7 @@ export function App() {
       signal: controller.signal,
     }).promise.then((data) => {
       if (controller.signal.aborted) return;
+      if (!targeted) setGeneratedAt(data.generatedAt);
       setInsightsLoaded(true);
       if (!targeted) setRepoInsights(data.insights);
       else setRepoInsights((current) => {
@@ -614,16 +724,20 @@ export function App() {
         for (const insight of data.insights) merged.set(insight.repo, insight);
         return [...merged.values()];
       });
-    }).catch(() => {});
+    }).catch((error: unknown) => {
+      if (controller.signal.aborted) return;
+      setInsightAuth(error instanceof Error && error.name === "AuthRequiredClientError");
+      setInsightsFailed(true);
+    });
     return () => controller.abort();
-  }, [tab, authState, activeAccountId, repoInsightTargetKey]);
+  }, [tab, authState, filterScope, milestonesEnabled, hasSelection, repoInsightTargetKey]);
 
   const draftCount = pullRequests.filter((pr) => pr.isDraft).length;
   const awaitingReviewCount = pullRequests.filter((pr) => !pr.isDraft && pr.reviewsCount === 0).length;
   const approvedCount = pullRequests.filter((pr) => pr.reviewDecision === "APPROVED").length;
   const stalePrCount = pullRequests.filter((pr) => Date.now() - new Date(pr.updatedAt).getTime() > 14 * 86_400_000).length;
-  const averageHealth = repoInsights.length ? Math.round(repoInsights.reduce((sum, insight) => sum + insight.healthScore, 0) / repoInsights.length) : 0;
-  const totalAlerts = repoInsights.reduce((sum, insight) => sum + insight.alerts.length, 0);
+  const averageHealth = scopedInsights.length ? Math.round(scopedInsights.reduce((sum, insight) => sum + insight.healthScore, 0) / scopedInsights.length) : 0;
+  const totalAlerts = scopedInsights.reduce((sum, insight) => sum + insight.alerts.length, 0);
   const totalSecurityAlerts = repoInsights.reduce((sum, insight) => sum + insight.securityAlertsCount, 0);
   const securityRepoCount = repoInsights.filter((insight) => insight.securityAlertsCount > 0).length;
   const securityInsightsAlertCount = securityInsights.reduce((sum, insight) => sum + insight.alerts.length, 0);
@@ -636,6 +750,11 @@ export function App() {
   const metricRepo = routeMetricKind && routeRepoName ? reposByName.get(routeRepoName) ?? null : null;
   const metricTotalCount = routeMetricKind === "stars" ? metricRepo?.stargazerCount : routeMetricKind === "forks" ? metricRepo?.forkCount : undefined;
   const reposLoaded = loadedResources.has("repos");
+  const analyticsScope = tab === "insights" ? JSON.stringify(filteredRepos.map(repo => repo.nameWithOwner)) : "";
+  useEffect(() => {
+    if (!analyticsScope || applied) return;
+    setChoices(prev => ({ ...prev, selected: [], activityRepo: "", runsRepo: "", reactionRepo: "" }));
+  }, [analyticsScope, applied]);
   const issuesLoaded = loadedResources.has("issues");
   const prsLoaded = loadedResources.has("prs");
   const inboxLoaded = reposLoaded && issuesLoaded && prsLoaded && notificationsLoaded;
@@ -648,6 +767,7 @@ export function App() {
     return (
       <AuthGate
         onAuthenticated={(login) => {
+          void refreshAccounts();
           setAuthLogin(login);
           setAuthState("authenticated");
         }}
@@ -658,7 +778,7 @@ export function App() {
   const search =
     tab === "inbox"
       ? inboxSearch
-      : tab === "repos" || tab === "insights" || tab === "alerts" || tab === "digests"
+      : tab === "repos" || tab === "overview" || tab === "milestones" || tab === "insights" || tab === "alerts" || tab === "digests"
         ? repoFilters.search
         : tab === "prs"
           ? prFilters.search
@@ -671,13 +791,13 @@ export function App() {
     ...(totalSecurityAlerts > 0 ? [t("summary.securityAlerts", { count: totalSecurityAlerts })] : []),
     ...(loading ? [t("summary.loading")] : []),
   ].join(" · ");
-  const lastUpdated = fetchedAt ? t("common.updatedAt", { time: new Date(fetchedAt).toLocaleTimeString() }) : "";
+  const lastUpdated = fetchedAt ? t("common.updatedAt", { time: new Date(fetchedAt).toLocaleTimeString(language === "ru" ? language : undefined) }) : "";
 
   function setSearch(value: string) {
     if (tab === "inbox") {
       setInboxSearch(value);
       setInboxPage(1);
-    } else if (tab === "repos" || tab === "insights" || tab === "alerts" || tab === "digests") {
+    } else if (tab === "repos" || tab === "overview" || tab === "milestones" || tab === "insights" || tab === "alerts" || tab === "digests") {
       setRepoFilters({ ...repoFilters, search: value });
       setRepoPage(1);
     } else if (tab === "prs") {
@@ -689,11 +809,64 @@ export function App() {
     }
   }
 
+  const { period, custom, ...analyticsOptions } = choices;
+  const repoState = { filters: repoFilters, sort: repoSort, only };
+  const current: View | null = tab === "issues"
+    ? { tab, filters: { ...issueFilters, milestone: issueFilters.milestone ?? "" }, sort: issueSort }
+    : tab === "prs" ? { tab, filters: prFilters, sort: prSort }
+    : tab === "overview" ? { tab, ...repoState, period, custom: period === "custom" ? custom : closedDefaults.custom }
+    : tab === "repos" ? { tab, ...repoState, topics, grouped }
+    : tab === "insights" ? { tab, ...repoState, topics, grouped, ...analyticsOptions } : null;
+  const key = activeAccount && current && loadedScope === filterScope && filterScope
+    ? viewKey(activeAccount.providerKind, activeAccount.providerConfigId, activeAccount.id,
+      activeAccount.login ?? "", current.tab) : "";
+  const ready = tab === "issues" ? issuesLoaded : tab === "prs" ? prsLoaded : reposLoaded;
+  const facets = tab === "issues" ? issueFacets : prFacets;
+  const options: Record<string, Iterable<string>> = tab === "issues" || tab === "prs" ? {
+    repos: [...facets.repos.keys()], labels: [...facets.labels.keys()], orgs: [...facets.orgs.keys()],
+    milestone: ["none", ...issueFacets.milestones.keys()], boards: [...issueFacets.boards.keys()],
+    excludedBoards: [...issueFacets.boards.keys()],
+  } : {
+    topics: view.counts.filter(([, count]) => count > 0).map(([topic]) => topic),
+    repos: filteredRepos.map(r => r.nameWithOwner), orgs: [...repoFacets.orgs.keys()],
+    languages: [...repoFacets.languages.keys()],
+  };
+  const missing = ready && current && key && applied === key ? unavailable(current, options) : [];
+  function applyView(next: View) {
+    setApplied(key);
+    reloadView(n => n + 1);
+    if (next.tab === "issues") {
+      setIssueFilters(next.filters);
+      setIssueSort(next.sort);
+      setIssuePage(1);
+    } else if (next.tab === "prs") {
+      setPrFilters(next.filters);
+      setPrSort(next.sort);
+      setPrPage(1);
+    } else {
+      setRepoFilters(next.filters);
+      setRepoSort(next.sort);
+      setRepoPage(1);
+      setSelection({ scope, pins, temporary, only: next.only });
+      if (next.tab === "overview") {
+        setChoices({ ...choices, period: next.period, custom: next.custom });
+      } else {
+        setTopics(next.topics);
+        setGrouped(next.grouped);
+        if (next.tab === "insights") {
+          const { tab, filters, sort, topics, grouped, only, ...saved } = next;
+          setChoices({ ...saved, period, custom });
+        }
+      }
+    }
+  }
+
   function resetFilters() {
-    if (tab === "repos" || tab === "insights" || tab === "alerts" || tab === "digests") setRepoFilters(defaultRepoFilters());
+    if (tab === "repos") setTopics(new Set());
+    if (tab === "repos" || tab === "overview" || tab === "milestones" || tab === "insights" || tab === "alerts" || tab === "digests") setRepoFilters(defaultRepoFilters());
     else if (tab === "prs") setPrFilters(defaultPrFilters());
     else setIssueFilters(defaultIssueFilters());
-    clearFiltersCache();
+    clearFiltersCache(filterScope);
   }
 
   function navigateTab(nextTab: Tab) {
@@ -725,9 +898,41 @@ export function App() {
     setSearchParams({ repo: repoModal.nameWithOwner, detail });
   }
 
+  const repoToolbar = (
+    <div className="toolbar">
+      <span className="count-chip"><strong>{countText(visibleRepos.length, reposLoaded)}</strong> {t("common.of")} <span>{countText(filteredRepos.length, reposLoaded)}</span> {t("common.shown")}</span>
+      <div className="spacer" />
+      {scope && <>
+        <label><input type="checkbox" checked={only} onChange={event => {
+          setSelection({ scope, pins, temporary, only: event.target.checked });
+          setRepoPage(1);
+        }} /> {t("pins.only")}</label>
+        {reposLoaded && !repos.some(repo => pins.has(pinKey(repo))) && <small>{t("pins.empty")}</small>}
+        {temporary && <small role="status">{t("pins.temporary")}</small>}
+      </>}
+      <label htmlFor="repo-sort">{t("common.sort")}</label>
+      <select id="repo-sort" className="sort" value={effectiveSort} onChange={(event) => setRepoSort(event.target.value)}>
+        <option value="stars_desc">{t("sort.mostStars")}</option>
+        <option value="stars_asc">{t("sort.fewestStars")}</option>
+        <option value="forks_desc">{t("sort.mostForks")}</option>
+        <option value="forks_asc">{t("sort.fewestForks")}</option>
+        <option value="issues_desc">{t("sort.mostOpenIssues")}</option>
+        <option value="issues_asc">{t("sort.fewestOpenIssues")}</option>
+        {!overview && <option value="health_desc">{t("sort.bestHealth")}</option>}
+        {!overview && <option value="health_asc">{t("sort.mostAtRisk")}</option>}
+        <option value="pushed_desc">{t("sort.recentlyPushed")}</option>
+        <option value="updated_desc">{t("sort.recentlyUpdated")}</option>
+        <option value="name_asc">{t("sort.nameAZ")}</option>
+      </select>
+      <button className="btn ghost" onClick={() => downloadJson("repositories.json", filteredRepos)}><ExportIcon /> {t("common.export")}</button>
+    </div>
+  );
+
   const tabs = [
     { key: "inbox" as const, label: t("tabs.inbox"), count: issues.length + pullRequests.length, ready: inboxLoaded, icon: <InboxIcon /> },
+    ...(milestonesEnabled ? [{ key: "overview" as const, label: t("overview.title"), count: 0, ready: true, icon: <PulseIcon /> }] : []),
     { key: "repos" as const, label: t("tabs.repositories"), count: repos.length, ready: reposLoaded, icon: <BookIcon /> },
+    { key: "milestones" as const, label: t("ms.title"), count: 0, ready: true, icon: <BoardIcon /> },
     { key: "issues" as const, label: t("tabs.issues"), count: issues.length, ready: issuesLoaded, icon: <IssueIcon /> },
     { key: "prs" as const, label: t("tabs.pullRequests"), count: pullRequests.length, ready: prsLoaded, icon: <PulseIcon /> },
     { key: "insights" as const, label: t("tabs.insights"), count: filteredInsights.length, ready: insightsLoaded, icon: <PulseIcon /> },
@@ -757,7 +962,10 @@ export function App() {
         authLogin={authLogin}
         owners={owners}
         githubAvatars={activeAccount?.providerKind === "github"}
-        onRefresh={() => loadData(dataRequirementsForTab(tab, Boolean(routeRepoName), repoDetailTab), true)}
+        onRefresh={() => {
+          if (tab === "overview" || tab === "milestones") setMilestoneRefresh(value => value + 1);
+          return loadData(dataRequirementsForTab(tab, Boolean(routeRepoName), repoDetailTab), true);
+        }}
         onOpenFilters={() => setFiltersOpen(true)}
         onOpenPalette={() => setPaletteOpen(true)}
         onLogout={() => void handleLogout()}
@@ -766,11 +974,33 @@ export function App() {
       <div className="sidebar-backdrop" onClick={() => setFiltersOpen(false)} />
       <div className="layout">
         <SidebarControls
-          tab={tab}
+          tab={tab === "overview" || tab === "milestones" ? "repos" : tab}
           search={search}
           issueFilters={issueFilters}
           prFilters={prFilters}
           repoFilters={repoFilters}
+          topicControls={(tab === "repos" || tab === "insights") && (view.counts.length > 0) && (
+            <details open={topics.size > 0}>
+              <summary>{t("topics.any")} ({topics.size})</summary>
+              <label><input type="checkbox" checked={grouped}
+                onChange={event => setGrouped(event.target.checked)} /> {t("topics.group")}</label>
+              <div style={{ maxHeight: 240, overflowY: "auto" }}>
+                {view.counts.map(([key, count]) => (
+                  <label key={key} style={{ display: "block", overflowWrap: "anywhere" }}>
+                    <input type="checkbox" checked={topics.has(key)} onChange={() => {
+                      const next = new Set(topics);
+                      if (next.has(key)) next.delete(key);
+                      else next.add(key);
+                      setTopics(next);
+                      setRepoPage(1);
+                    }} /> {topicLabel(key)} ({count})
+                  </label>
+                ))}
+              </div>
+            </details>
+          )}
+          milestonesEnabled={milestonesEnabled}
+          issuesLoaded={issuesLoaded}
           issueFacets={issueFacets}
           prFacets={prFacets}
           repoFacets={repoFacets}
@@ -788,13 +1018,24 @@ export function App() {
         />
         <main className={`main${dataStale ? " data-stale" : ""}`}>
           {error ? <div className="error">{error}</div> : null}
+          {key && current && ready && <SavedViews key={key} storageKey={key} current={current}
+            apply={applyView} options={options} />}
+          {missing.length ? <div role="alert" className="error">{t("views.missing")} {missing.join(", ")}
+            <button className="btn ghost" onClick={() => {
+              if (tab === "insights") setChoices({ ...choices, selected: [], runsRepo: "", activityRepo: "", reactionRepo: "" });
+              if (tab === "repos" || tab === "insights") setTopics(new Set());
+              if (tab === "issues") setIssueFilters(defaultIssueFilters());
+              else if (tab === "prs") setPrFilters(defaultPrFilters());
+              else setRepoFilters(defaultRepoFilters());
+            }}>{t("views.reset")}</button>
+          </div> : <ViewContext.Provider key={revision} value={[choices, setChoices]}>
           <div className="view-head">
             <div className="tabs" role="tablist">
               {tabs.map((item) => (
                 <button className={`tab ${tab === item.key ? "active" : ""}`} key={item.key} role="tab" aria-busy={tab === item.key && !item.ready} onClick={() => navigateTab(item.key)}>
                   {item.icon}
                   {item.label}
-                  {item.ready ? <span className="tab-badge">{formatNumber(item.count)}</span> : tab === item.key ? (
+                  {item.key === "overview" || item.key === "milestones" ? null : item.ready ? <span className="tab-badge">{formatNumber(item.count)}</span> : tab === item.key ? (
                     <span className="tab-badge loading" title={t("common.loading")} aria-label={t("common.loading")}><LoadingIcon /></span>
                   ) : null}
                 </button>
@@ -803,6 +1044,11 @@ export function App() {
           </div>
 
           {tab === "inbox" ? (
+            <>
+            {scope && activeAccount?.providerKind === "github" && !activeAccount.ephemeral && reposLoaded && !dataStale && (
+              <ProjectAlerts key={activeAccount.sessionId ?? scope} scope={scope} repos={repos}
+                feed={activeAccount.sessionId && feedSession === activeAccount.sessionId ? notifications : undefined} />
+            )}
             <InboxView
               items={mailboxItems}
               mailboxLabel={t(`mailbox.${mailbox}`)}
@@ -816,6 +1062,7 @@ export function App() {
               onPageChange={setInboxPage}
               onPageSizeChange={(size) => { setInboxPageSize(size); setInboxPage(1); }}
             />
+            </>
           ) : null}
 
           {tab === "issues" ? (
@@ -827,8 +1074,9 @@ export function App() {
                 <div className="stat"><div className="k">{t("stats.stale30")}</div><div className="v">{countText(filteredIssues.filter((issue) => Date.now() - new Date(issue.updatedAt).getTime() > 30 * 86_400_000).length, issuesLoaded)}</div><div className="sub">{t("stats.noRecentActivity")}</div></div>
               </section>
               <div className="toolbar">
-                <span className="count-chip"><strong>{countText(visibleIssues.length, issuesLoaded)}</strong> {t("common.of")} <span>{countText(filteredIssues.length, issuesLoaded)}</span> {t("common.shown")}</span>
+                <span className="count-chip"><strong>{countText(labelBoard ? filteredIssues.length : visibleIssues.length, issuesLoaded)}</strong> {t("common.of")} <span>{countText(filteredIssues.length, issuesLoaded)}</span> {t("common.shown")}</span>
                 <div className="spacer" />
+                <button className="btn ghost" aria-pressed={labelBoard} onClick={() => setLabelBoard(!labelBoard)}>{t("lb.board")}</button>
                 <label htmlFor="issue-sort">{t("common.sort")}</label>
                 <select id="issue-sort" className="sort" value={issueSort} onChange={(event) => setIssueSort(event.target.value)}>
                   <option value="updated_desc">{t("sort.recentlyUpdated")}</option>
@@ -841,8 +1089,16 @@ export function App() {
                 </select>
                 <button className="btn ghost" onClick={() => downloadJson("issues.json", filteredIssues)}><ExportIcon /> {t("common.export")}</button>
               </div>
-              <IssueList issues={visibleIssues} />
-              <Pagination totalItems={filteredIssues.length} page={issuePageSafe} pageSize={issuePageSize} onPageChange={setIssuePage} onPageSizeChange={(size) => { setIssuePageSize(size); setIssuePage(1); }} />
+              {labelBoard ? (
+                !filterScope || filterScope !== loadedScope || !issuesLoaded
+                  ? (!error && <p>{t("common.loading")}</p>)
+                  : <LabelBoard key={filterScope} scope={filterScope} issues={filteredIssues} />
+              ) : (
+                <>
+                  <IssueList issues={visibleIssues} />
+                  <Pagination totalItems={filteredIssues.length} page={issuePageSafe} pageSize={issuePageSize} onPageChange={setIssuePage} onPageSizeChange={(size) => { setIssuePageSize(size); setIssuePage(1); }} />
+                </>
+              )}
             </div>
           ) : null}
 
@@ -890,6 +1146,43 @@ export function App() {
             </div>
           ) : null}
 
+          {tab === "milestones" && !accountsLoading && (
+            activeAccount?.providerKind !== "github" ? <p>{t("ms.unsupported")}</p> :
+              reposLoaded ? <MilestonesView key={activeAccount.id} account={activeAccount.id}
+                refresh={milestoneRefresh} scope={new Set(filteredRepos.map(repo => repo.nameWithOwner))}
+                onIssues={(repo, number) => {
+                  setIssueFilters(current => selectIssueMilestone(current, repo, number));
+                  setIssuePage(1);
+                  navigateTab("issues");
+                }}
+                onRepo={name => { const repo = reposByName.get(name); if (repo) openRepoModal(repo, "milestones"); }} />
+              : <p>{t("common.loadingEllipsis")}</p>
+          )}
+          {overview && !accountsLoading && (
+            activeAccount?.providerKind !== "github" ? <p>{t("ms.unsupported")}</p> :
+            !reposLoaded ? <p>{t("common.loadingEllipsis")}</p> :
+            <div className="view-repos" style={{ display: "block" }}>
+              <OverviewView renderPin={renderPin} key={activeAccount.id} account={activeAccount.id} summary={overview}
+                visible={visibleRepos} refresh={milestoneRefresh} open={(repo, target) => {
+                  if (target !== "issues" && target !== "prs") return openRepoModal(repo, target);
+                  if (archivedRepoNames.has(repo.nameWithOwner)) {
+                    return openRepoModal(repo, target === "prs" ? "pull-requests" : "issues");
+                  }
+                  const repos = new Set([repo.nameWithOwner]);
+                  if (target === "issues") {
+                    setIssueFilters({ ...defaultIssueFilters(), repos });
+                    setIssuePage(1);
+                  } else {
+                    setPrFilters({ ...defaultPrFilters(), repos });
+                    setPrPage(1);
+                  }
+                  navigateTab(target);
+                }}>
+                {repoToolbar}
+              </OverviewView>
+              <Pagination totalItems={filteredRepos.length} page={repoPageSafe} pageSize={repoPageSize} onPageChange={setRepoPage} onPageSizeChange={(size) => { setRepoPageSize(size); setRepoPage(1); }} />
+            </div>
+          )}
           {tab === "repos" ? (
             <div className="view-repos" style={{ display: "block" }}>
               <section className="stats">
@@ -898,26 +1191,10 @@ export function App() {
                 <div className="stat"><div className="k">{t("stats.totalForks")}</div><div className="v">{countText(filteredRepos.reduce((sum, repo) => sum + repo.forkCount, 0), reposLoaded)}</div><div className="sub">{t("stats.acrossShown")}</div></div>
                 <div className="stat"><div className="k">{t("stats.averageHealth")}</div><div className="v">{countText(averageHealth, insightsLoaded)}</div><div className="sub">{t("stats.fromRepoSignals")}</div></div>
               </section>
-              <div className="toolbar">
-                <span className="count-chip"><strong>{countText(visibleRepos.length, reposLoaded)}</strong> {t("common.of")} <span>{countText(filteredRepos.length, reposLoaded)}</span> {t("common.shown")}</span>
-                <div className="spacer" />
-                <label htmlFor="repo-sort">{t("common.sort")}</label>
-                <select id="repo-sort" className="sort" value={repoSort} onChange={(event) => setRepoSort(event.target.value)}>
-                  <option value="stars_desc">{t("sort.mostStars")}</option>
-                  <option value="stars_asc">{t("sort.fewestStars")}</option>
-                  <option value="forks_desc">{t("sort.mostForks")}</option>
-                  <option value="forks_asc">{t("sort.fewestForks")}</option>
-                  <option value="issues_desc">{t("sort.mostOpenIssues")}</option>
-                  <option value="issues_asc">{t("sort.fewestOpenIssues")}</option>
-                  <option value="health_desc">{t("sort.bestHealth")}</option>
-                  <option value="health_asc">{t("sort.mostAtRisk")}</option>
-                  <option value="pushed_desc">{t("sort.recentlyPushed")}</option>
-                  <option value="updated_desc">{t("sort.recentlyUpdated")}</option>
-                  <option value="name_asc">{t("sort.nameAZ")}</option>
-                </select>
-                <button className="btn ghost" onClick={() => downloadJson("repositories.json", filteredRepos)}><ExportIcon /> {t("common.export")}</button>
-              </div>
+              {repoToolbar}
               <RepoGrid
+                groupLabel={grouped ? topicLabel : undefined}
+                renderPin={renderPin}
                 repos={visibleRepos}
                 issues={issues}
                 insightsByRepo={insightsByRepo}
@@ -933,17 +1210,23 @@ export function App() {
 
           {tab === "insights" ? (
             <div className="view-insights" style={{ display: "block" }}>
+              {milestonesEnabled && reposLoaded && loadedScope === filterScope && <AnalyticsSync key={filterScope} repos={repos} />}
+              {reposLoaded && loadedScope === filterScope ? <AnalyticsSummary repos={filteredRepos} insights={scopedInsights} github={milestonesEnabled}
+                fetchedAt={fetchedAt} generatedAt={generatedAt} loading={!insightsLoaded && !insightsFailed}
+                authError={insightAuth} failed={insightsFailed} open={openRepoModal} /> : <p>{t("common.loading")}</p>}
+              {loadedScope === filterScope && milestonesEnabled && hasSelection && <>
               <section className="stats">
                 <div className="stat"><div className="k">{t("stats.averageHealth")}</div><div className="v">{countText(averageHealth, insightsLoaded)}</div><div className="sub">{t("stats.acrossTrackedRepos")}</div></div>
                 <div className="stat"><div className="k">{t("stats.alertCount")}</div><div className="v">{countText(totalAlerts, insightsLoaded)}</div><div className="sub">{t("stats.activeRisksDetected")}</div></div>
                 <div className="stat"><div className="k">{t("stats.reposWithInsights")}</div><div className="v">{countText(filteredInsights.length, insightsLoaded)}</div><div className="sub">{t("stats.alertsOpportunitiesCorrelations")}</div></div>
-                <div className="stat"><div className="k">{t("stats.atRiskRepos")}</div><div className="v">{countText(repoInsights.filter((insight) => insight.healthLabel === "risky").length, insightsLoaded)}</div><div className="sub">{t("stats.healthScoreUnder55")}</div></div>
+                <div className="stat"><div className="k">{t("stats.atRiskRepos")}</div><div className="v">{countText(scopedInsights.filter((insight) => insight.healthLabel === "risky").length, insightsLoaded)}</div><div className="sub">{t("stats.healthScoreUnder55")}</div></div>
               </section>
-              <InsightsView insights={filteredInsights} reposByName={reposByName} onRepoClick={openRepoModal} />
+              <InsightsView status={insightsLoaded ? "ready" : insightsFailed ? "failed" : "loading"} insights={filteredInsights} reposByName={reposByName} onRepoClick={openRepoModal} />
+              </>}
             </div>
           ) : null}
 
-          {tab === "alerts" ? (
+          {tab === "alerts" && !milestonesEnabled ? <p>{t("analytics.unsupported")}</p> : tab === "alerts" ? (
             <div className="view-alerts" style={{ display: "block" }}>
               <section className="stats">
                 <div className="stat"><div className="k">{t("alerts.totalAlerts")}</div><div className="v">{countText(totalSecurityAlerts, insightsLoaded)}</div><div className="sub">{t("alerts.affectedRepos", { count: countText(securityRepoCount, insightsLoaded) })}</div></div>
@@ -951,7 +1234,7 @@ export function App() {
                 <div className="stat"><div className="k">{t("stats.averageHealth")}</div><div className="v">{countText(securityAverageHealth, insightsLoaded)}</div><div className="sub">{t("alerts.acrossSecurityRepos")}</div></div>
                 <div className="stat"><div className="k">{t("stats.alertCount")}</div><div className="v">{countText(securityInsightsAlertCount, insightsLoaded)}</div><div className="sub">{t("alerts.repoInsightAlerts")}</div></div>
               </section>
-              <InsightsView
+              <InsightsView status={insightsLoaded ? "ready" : insightsFailed ? "failed" : "loading"}
                 insights={securityInsights}
                 reposByName={reposByName}
                 onRepoClick={openRepoModal}
@@ -985,14 +1268,17 @@ export function App() {
 
           {tab === "digests" ? (
             <div className="view-digests" style={{ display: "block" }}>
-              <section className="stats">
+              {(digestPeriod !== "week" || !milestonesEnabled) && <section className="stats">
                 <div className="stat"><div className="k">{digestPeriod === "day" ? t("stats.digestDays") : digestPeriod === "week" ? t("stats.digestWeeks") : t("stats.digestMonths")}</div><div className="v">{countText(dailyDigests.length, digestsLoaded)}</div><div className="sub">{digestPeriod === "day" ? t("stats.daysWithSavedSnapshots") : t("stats.periodsAggregated")}</div></div>
                 <div className="stat"><div className="k">{t("stats.latestIssueDelta")}</div><div className="v">{!digestsLoaded ? t("common.loading") : dailyDigests[0] ? `${dailyDigests[0].issueDelta >= 0 ? "+" : ""}${formatNumber(dailyDigests[0].issueDelta)}` : "0"}</div><div className="sub">{t("stats.vsPrevious", { period: digestPeriod === "day" ? t("period.day") : t(`period.${digestPeriod}`) })}</div></div>
                 <div className="stat"><div className="k">{t("stats.latestStarsDelta")}</div><div className="v">{!digestsLoaded ? t("common.loading") : dailyDigests[0] ? `${dailyDigests[0].starsDelta >= 0 ? "+" : ""}${formatNumber(dailyDigests[0].starsDelta)}` : "0"}</div><div className="sub">{t("stats.vsPrevious", { period: digestPeriod === "day" ? t("period.day") : t(`period.${digestPeriod}`) })}</div></div>
                 <div className="stat"><div className="k">{t("stats.latestStaleDelta")}</div><div className="v">{!digestsLoaded ? t("common.loading") : dailyDigests[0] ? `${dailyDigests[0].staleIssueDelta >= 0 ? "+" : ""}${formatNumber(dailyDigests[0].staleIssueDelta)}` : "0"}</div><div className="sub">{t("stats.vsPrevious", { period: digestPeriod === "day" ? t("period.day") : t(`period.${digestPeriod}`) })}</div></div>
                 <div className="stat"><div className="k">{t("alerts.totalAlerts")}</div><div className="v">{!digestsLoaded ? t("common.loading") : dailyDigests[0] ? formatNumber(dailyDigests[0].securityAlertsCount) : "0"}</div><div className="sub">{!digestsLoaded ? t("common.loading") : dailyDigests[0] ? t("digest.securityRepos", { count: formatNumber(dailyDigests[0].securityReposCount) }) : t("digest.securityUnavailable")}</div></div>
-              </section>
-              <DailyDigestView digests={dailyDigests} period={digestPeriod} onPeriodChange={setDigestPeriod} />
+              </section>}
+              <DailyDigestView weekly={milestonesEnabled ? reposLoaded && loadedScope === filterScope && activeAccount?.sessionId
+                ? <WeeklyDigest key={JSON.stringify([activeAccount.sessionId, filteredRepos.map(r => [r.id, r.nameWithOwner])])}
+                  repos={filteredRepos} session={activeAccount.sessionId} account={authLogin ?? ""} />
+                : <div>{t("common.loading")}</div> : undefined} digests={dailyDigests} period={digestPeriod} onPeriodChange={setDigestPeriod} />
             </div>
           ) : null}
 
@@ -1006,6 +1292,7 @@ export function App() {
           ) : null}
 
           {tab === "kanban" && projectsEnabled ? <KanbanView onCountChange={(count) => { setBoardCount(count); setBoardLoaded(true); }} /> : null}
+          </ViewContext.Provider>}
         </main>
       </div>
       <Footer

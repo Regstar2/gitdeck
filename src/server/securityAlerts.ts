@@ -1,13 +1,17 @@
+import { sessionState, assertCurrent } from "./analyticsSession";
 import { restApiPaginate } from "./githubClient";
 import { buildRepoSecuritySummary } from "../utils/security";
 import type { RepoSecuritySummary } from "../types/github";
 
 const CACHE_TTL_MS = 5 * 60 * 1000;
 
-const summaryCache = new Map<string, { value: RepoSecuritySummary; expiresAt: number }>();
-const inflightSummaries = new Map<string, Promise<RepoSecuritySummary>>();
+const security = sessionState(() => ({
+  summaryCache: new Map<string, { value: RepoSecuritySummary; expiresAt: number }>(),
+  inflightSummaries: new Map<string, Promise<RepoSecuritySummary>>(),
+}));
 
 interface SecurityAlertRecord {
+  number?: number;
   updated_at?: string | null;
 }
 
@@ -19,7 +23,18 @@ async function fetchOpenAlerts(path: string): Promise<{ alerts: SecurityAlertRec
   return { alerts: result.data, unavailable: false };
 }
 
+export async function openSecurityPaths(repo: string) {
+  const paths: string[] = [];
+  for (const kind of ["dependabot", "code-scanning"]) {
+    const result = await fetchOpenAlerts(`/repos/${repo}/${kind}/alerts?state=open&per_page=100`);
+    if (result.unavailable || result.alerts.some(a => !Number.isSafeInteger(a.number))) return null;
+    paths.push(...result.alerts.map(a => "security/" + kind + "/" + a.number));
+  }
+  return paths;
+}
+
 export async function fetchRepoSecuritySummary(repo: string): Promise<RepoSecuritySummary> {
+  const { summaryCache, inflightSummaries } = security.get();
   const cached = summaryCache.get(repo);
   if (cached && cached.expiresAt > Date.now()) {
     return cached.value;
@@ -46,6 +61,7 @@ export async function fetchRepoSecuritySummary(repo: string): Promise<RepoSecuri
 
   inflightSummaries.set(repo, promise);
   const value = await promise;
+  assertCurrent();
   summaryCache.set(repo, { value, expiresAt: Date.now() + CACHE_TTL_MS });
   return value;
 }

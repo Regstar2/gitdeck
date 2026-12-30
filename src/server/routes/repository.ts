@@ -1,3 +1,5 @@
+import { downloads } from "../../utils/downloads";
+import { metricRequest } from "../metricRequest";
 import type { RepoSecuritySummary } from "../../types/github";
 import { ghApiJson, gql, restApiPaginate, type RestResult } from "../githubClient";
 import { getLatestRepoDigest } from "../digests";
@@ -11,7 +13,7 @@ import {
 } from "../graphql/repositoryQueries";
 import { sendJson } from "../http";
 import type { AppRouter, RouteContext } from "../router";
-import { fetchRepoSecuritySummary } from "../securityAlerts";
+import { openSecurityPaths, fetchRepoSecuritySummary } from "../securityAlerts";
 import { requireRepo, requireRepoParts, sendError } from "./shared";
 
 const ALLOWED_DIRECTIONS = new Set(["DESC", "ASC"]);
@@ -238,11 +240,11 @@ interface RestRelease {
 
 function normaliseReleases(releases: RestRelease[] | null | undefined) {
   return (releases ?? []).map((release) => {
-    const assets = release.assets ?? [];
+    const assets = (release.assets ?? []).filter(a => !("state" in a && a.state === "deleted"));
     return {
       ...release,
       assets,
-      totalDownloads: assets.reduce((sum, asset) => sum + (asset.download_count || 0), 0),
+      totalDownloads: downloads([release]).total,
     };
   });
 }
@@ -252,6 +254,11 @@ async function details(ctx: RouteContext): Promise<void> {
   if (!repo) return;
   const rp = repo.split("/") as [string, string];
   const requestedSection = ctx.url.searchParams.get("section") ?? "overview";
+  if (requestedSection === "security") {
+    const paths = await openSecurityPaths(repo);
+    ctx.res.setHeader("Cache-Control", "private, no-store");
+    return sendJson(ctx.res, 200, { ok: true, paths });
+  }
   const section = REPO_DETAIL_SECTIONS.has(requestedSection) ? requestedSection : "overview";
   const only = <T>(name: string, load: () => Promise<T>, fallback: NoInfer<T>): Promise<T> =>
     section === name ? load() : Promise.resolve(fallback);
@@ -263,11 +270,11 @@ async function details(ctx: RouteContext): Promise<void> {
     only("overview", () => restApiPaginate(`/repos/${repo}/contributors?per_page=100&anon=1`), emptyResult([])),
     only("commits", () => ghApiJson(`/repos/${repo}/commits?per_page=20`), emptyResult([])),
     only("actions", () => ghApiJson(`/repos/${repo}/actions/runs?per_page=100`), emptyResult({ workflow_runs: [] })),
-    only("traffic", () => ghApiJson(`/repos/${repo}/traffic/views`), emptyResult(null)),
-    only("releases", () => restApiPaginate(`/repos/${repo}/releases?per_page=100`), emptyResult([])),
+    only("traffic", () => metricRequest(ghApiJson(`/repos/${repo}/traffic/views`)), { ok: true as const, data: null }),
+    only("releases", () => metricRequest(restApiPaginate(`/repos/${repo}/releases?per_page=100`)), { ok: true as const, data: [] }),
     only("overview", () => getLatestRepoDigest(repo), null),
     only<RepoSecuritySummary | null>("overview", () => fetchRepoSecuritySummary(repo), null),
-    only("milestones", () => ghApiJson(`/repos/${repo}/milestones?state=open&per_page=100&sort=due_on&direction=asc`), emptyResult([])),
+    only("milestones", () => restApiPaginate(`/repos/${repo}/milestones?state=open&per_page=100&sort=due_on&direction=asc`), emptyResult([])),
     only("overview", () => ghApiJson(`/repos/${repo}/community/profile`), emptyResult(null)),
     only("minimal", () => fetchRepoCounts(repo, rp), UNAVAILABLE_COUNTS),
   ]);
@@ -278,7 +285,7 @@ async function details(ctx: RouteContext): Promise<void> {
     languages: languages.ok ? languages.data : {},
     contributors: contributors.ok ? contributors.data : [],
     views: views.ok ? views.data : null,
-    releases: releases.ok ? normaliseReleases(releases.data as RestRelease[] | null) : [],
+    releases: releases.ok && section === "releases" ? normaliseReleases(releases.data as RestRelease[] | null) : null,
     security,
     digest: repoDigest,
     commits: commits.ok ? commits.data : [],

@@ -56,11 +56,12 @@ export class GitLabProvider implements Provider {
         "PRIVATE-TOKEN": token,
       },
     });
-    const identity = await readUpstreamJson<{ username?: string; avatar_url?: string; web_url?: string } | null>(this.config.label, response);
+    const identity = await readUpstreamJson<{ id?: number | string; username?: string; avatar_url?: string; web_url?: string } | null>(this.config.label, response);
     if (!identity.ok) throw new Error(`Identity lookup failed: ${identity.error}`);
     const data = identity.data ?? {};
     if (!data.username) throw new Error("GitLab /user response missing username");
     return {
+      id: data.id,
       login: data.username,
       scope: null,
       avatarUrl: data.avatar_url ?? null,

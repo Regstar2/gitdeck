@@ -28,6 +28,8 @@ export interface GhIssue {
   labels: GhLabel[];
   commentsCount: number;
   assignees?: GhUser[];
+  // Missing metadata is distinct from an explicitly unassigned issue.
+  milestone?: { number: number; title: string } | null;
   boards?: GhBoard[];
 }
 
@@ -115,13 +117,20 @@ export interface SnapshotEntry {
 }
 
 export interface GhRepo {
+  starsMissing?: boolean;
+  forksMissing?: boolean;
+  topics?: string[];
+  id?: string | number;
   nameWithOwner: string;
   name: string;
   owner: { login: string; avatarUrl?: string };
   description: string | null;
   stargazerCount: number;
   forkCount: number;
+  releaseTotal?: number;
+  subscriberCount?: number;
   openIssueCount?: number;
+  openPrCount?: number;
   primaryLanguage: { name: string } | null;
   updatedAt: string;
   pushedAt: string;
@@ -252,7 +261,7 @@ export interface RepoRelease {
   created_at?: string | null;
   body?: string | null;
   assets: RepoReleaseAsset[];
-  totalDownloads: number;
+  totalDownloads: number | null;
 }
 
 export interface RepoCommit {
@@ -344,7 +353,7 @@ export interface RepoDetailsData {
   languages: Record<string, number>;
   contributors: RepoContributor[];
   views: RepoTrafficViews | null;
-  releases: RepoRelease[];
+  releases: RepoRelease[] | null;
   workflows: RepoWorkflowRun[];
   security: RepoSecuritySummary;
   digest?: DailyRepoDigest | null;
@@ -365,6 +374,9 @@ export interface RepoDetailsData {
 }
 
 export interface RepoTrafficDetails {
+  viewsError?: "denied" | "failed" | null;
+  clonesError?: "denied" | "failed" | null;
+  breakdownUnavailable?: boolean;
   ok: true;
   forbidden: boolean;
   referrers: RepoTrafficReferrer[];
@@ -381,7 +393,19 @@ export interface RepoTrafficDetails {
   } | null;
 }
 
+export interface TrafficPoint {
+  timestamp: string;
+  count: number;
+}
+
 export interface RepoInsight {
+  viewDays?: TrafficPoint[];
+  cloneDays?: TrafficPoint[];
+  clonesCount?: number | null;
+  clonesUniques?: number | null;
+  clonesError?: "denied" | "failed" | null;
+  viewsError?: "denied" | "failed" | null;
+  releasesError?: "denied" | "failed" | null;
   repo: string;
   issueCount: number;
   staleIssueCount: number;
@@ -389,11 +413,13 @@ export interface RepoInsight {
   daysSinceUpdate: number;
   starsDelta: number | null;
   forksDelta: number | null;
-  releaseCount: number;
-  totalDownloads: number;
-  recentDownloads: number;
-  viewsCount: number;
-  viewsUniques: number;
+  releaseCount: number | null;
+  totalDownloads: number | null;
+  releaseHistoryComplete?: boolean;
+  releaseRows?: ReturnType<typeof import("../utils/downloads").downloads>["releases"];
+  recentDownloads: number | null;
+  viewsCount: number | null;
+  viewsUniques: number | null;
   healthScore: number;
   healthLabel: "strong" | "watch" | "risky";
   securityAlertsCount: number;

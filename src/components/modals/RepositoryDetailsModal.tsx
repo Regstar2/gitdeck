@@ -1,3 +1,5 @@
+import { MiniChart } from "../MiniChart";
+import { downloads } from "../../utils/downloads";
 import { useEffect, useRef, useState } from "react";
 import {
   addRepoAlias,
@@ -16,7 +18,7 @@ import { issueCountForRepo } from "../../utils/dashboard";
 import { getLanguageColor } from "../../utils/colors";
 import { buildDailyRepoDigestMarkdown } from "../../utils/digests";
 import { isValidRepoName } from "../../utils/aliasQuery";
-import { formatBytes, formatNumber, formatReadableDate, formatRelativeTime } from "../../utils/format";
+import { formatBytes, formatNumber, formatReadableDate, formatRelativeTime, browserLocale } from "../../utils/format";
 import { MAX_PINNED_REPOSITORY_TABS, normalizePinnedRepositoryTabs } from "../../utils/repository";
 import type { RepositoryDetailTab } from "../../utils/repository";
 import { clampPage } from "../../utils/pagination";
@@ -62,7 +64,7 @@ function loadPinnedDetailTabs(): DetailTab[] {
 
 function formatReleaseDate(iso: string | null | undefined, unpublished: string) {
   if (!iso) return unpublished;
-  return new Date(iso).toLocaleDateString();
+  return new Date(iso).toLocaleDateString(browserLocale());
 }
 
 function apiErrorMessage(raw: string | null | undefined): string | null {
@@ -81,46 +83,6 @@ function SourceErrorBanner({ label, error }: { label: string; error: string | nu
   const message = apiErrorMessage(error);
   if (!message) return null;
   return <div className="modal-info-banner">{t("repoDetails.couldNotLoad", { label, message })}</div>;
-}
-
-function chartPath(values: number[], width: number, height: number) {
-  if (values.length < 2) return "";
-  const max = Math.max(...values, 1);
-  const min = Math.min(...values);
-  const range = Math.max(max - min, 1);
-  return values.map((value, index) => {
-    const x = (index / (values.length - 1)) * width;
-    const y = height - ((value - min) / range) * height;
-    return `${index === 0 ? "M" : "L"} ${x.toFixed(2)} ${y.toFixed(2)}`;
-  }).join(" ");
-}
-
-function MiniChart({ title, values, tone = "accent" }: { title: string; values: number[]; tone?: "accent" | "purple" | "green" | "amber" }) {
-  const { t } = useI18n();
-  const width = 240;
-  const height = 72;
-  const path = chartPath(values, width, height);
-  const latest = values.at(-1) ?? 0;
-  const first = values[0] ?? latest;
-  const delta = latest - first;
-
-  return (
-    <div className={`repo-chart tone-${tone}`}>
-      <div className="repo-chart-head">
-        <span>{title}</span>
-        <strong>{formatNumber(latest)}</strong>
-      </div>
-      {path ? (
-        <svg viewBox={`0 0 ${width} ${height}`} role="img" aria-label={title}>
-          <path className="repo-chart-baseline" d={`M 0 ${height - 1} H ${width}`} />
-          <path className="repo-chart-line" d={path} />
-        </svg>
-      ) : (
-        <div className="repo-chart-empty">{t("repoDetails.notEnoughData")}</div>
-      )}
-      <em>{delta === 0 ? t("repoDetails.noChange") : t("repoDetails.inRange", { value: `${delta > 0 ? "+" : ""}${formatNumber(delta)}` })}</em>
-    </div>
-  );
 }
 
 export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoaded, pullRequestsLoaded, activeTab, onTabChange, onClose, onIssuesClick }: RepositoryDetailsModalProps) {
@@ -247,7 +209,7 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
       })
       .catch((err) => {
         if (!cancelled) {
-          setError((err as Error).message);
+          setError(section === "releases" ? "" : (err as Error).message);
           setFailedTabs((current) => new Set(current).add(section));
         }
       })
@@ -297,6 +259,7 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
     let cancelled = false;
     setLoading(true);
     setError("");
+    setTrafficDetails(null);
     void fetchRepoTraffic(repo.nameWithOwner)
       .then((result) => {
         if (!cancelled) {
@@ -304,7 +267,9 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
           setLoadedTabs((current) => new Set(current).add("traffic"));
         }
       })
-      .catch((err) => { if (!cancelled) setError((err as Error).message); })
+      .catch(() => {
+        if (!cancelled) setFailedTabs((current) => new Set(current).add("traffic"));
+      })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [activeTab, repo.nameWithOwner, refreshKey]);
@@ -484,7 +449,8 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
   const contributors = details?.contributors || [];
   const topics = details?.meta?.topics || [];
   const languages = Object.entries(details?.languages || {}).sort((a, b) => b[1] - a[1]).slice(0, 5);
-  const views = trafficDetails?.views ?? details?.views ?? null;
+  const trafficLoading = loading || (!trafficDetails && !failedTabs.has("traffic"));
+  const views = trafficDetails?.views ?? null;
   const clones = trafficDetails?.clones ?? null;
   const releases = details?.releases ?? [];
   const workflows = details?.workflows ?? [];
@@ -495,7 +461,8 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
   const isTemplate = repo.isTemplate || details?.meta?.is_template;
   const isReadOnly = ["READ", "TRIAGE"].includes(repo.viewerPermission ?? "") || details?.meta?.permissions?.push === false;
   const homepage = details?.meta?.homepage?.trim() || null;
-  const totalReleaseDownloads = releases.reduce((sum, release) => sum + release.totalDownloads, 0);
+  const totalReleaseDownloads = details?.releases && !releases.some(r => !r.draft && r.totalDownloads == null)
+    ? downloads(releases).total : null;
   const releasesLoading = activeTab === "releases" && (loading || (!loadedTabs.has("releases") && !failedTabs.has("releases")));
   const stableReleases = releases.filter((release) => !release.prerelease && !release.draft);
   const preReleases = releases.filter((release) => release.prerelease && !release.draft);
@@ -518,6 +485,9 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
   const milestones = details?.milestones ?? [];
   const community = details?.community ?? null;
   const detailErrors = details?.errors ?? {};
+  const releasesFailed = failedTabs.has("releases") || Boolean(detailErrors.releases);
+  const releasesReady = !releasesLoading && !releasesFailed;
+  const releaseError = detailErrors.releases === "denied" ? t("metrics.denied") : t("metrics.failed");
   const releasesPageSize = 10;
   const referrers = trafficDetails?.referrers ?? [];
   const popularPaths = trafficDetails?.paths ?? [];
@@ -561,10 +531,10 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
     { key: "pull-requests" as const, label: t("list.pr"), count: detailCounts?.pullRequests ?? repoPullRequests.length, ready: detailCounts?.pullRequests != null || pullRequestsLoaded, preloaded: true },
     { key: "issues" as const, label: t("tabs.issues"), count: detailCounts?.issues ?? repoIssues.length, ready: detailCounts?.issues != null || issuesLoaded, preloaded: true },
     { key: "milestones" as const, label: t("repoDetails.milestones"), count: detailCounts?.milestones ?? milestones.length, ready: detailCounts?.milestones != null || loadedTabs.has("milestones"), preloaded: true },
-    { key: "releases" as const, label: t("repoDetails.releases"), count: detailCounts?.releases ?? releases.length, ready: detailCounts?.releases != null || loadedTabs.has("releases"), preloaded: true },
+    { key: "releases" as const, label: t("repoDetails.releases"), count: detailCounts?.releases ?? releases.length, ready: detailCounts?.releases != null || (loadedTabs.has("releases") && releasesReady), preloaded: true },
     { key: "branches" as const, label: t("repoDetails.branches"), count: branchesTotal || detailCounts?.branches || 0, ready: loadedTabs.has("branches") || detailCounts?.branches != null, preloaded: true },
     { key: "forks" as const, label: t("repoDetails.forks"), count: forksTotal || repo.forkCount, ready: true, preloaded: true },
-    { key: "traffic" as const, label: t("repoDetails.traffic"), count: referrers.length + popularPaths.length, ready: loadedTabs.has("traffic"), preloaded: false },
+    { key: "traffic" as const, label: t("repoDetails.traffic"), count: referrers.length + popularPaths.length, ready: Boolean(trafficDetails && !trafficDetails.breakdownUnavailable), preloaded: false },
     { key: "mentions" as const, label: t("repoDetails.mentions"), count: mentionItems.length + aliases.length, ready: loadedTabs.has("mentions"), preloaded: false },
     { key: "discussions" as const, label: t("repoDetails.discussions"), count: discussionsTotal || detailCounts?.discussions || 0, ready: loadedTabs.has("discussions") || detailCounts?.discussions != null, preloaded: true },
     { key: "dependents" as const, label: t("repoDetails.dependentsTab"), count: dependents.length, ready: loadedTabs.has("dependents"), preloaded: false },
@@ -659,8 +629,8 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
               <div className="repo-detail-label">{t("repoDetails.language")}</div>
               <div className="repo-detail-value">{language ? <><span className="lang-dot" style={{ background: getLanguageColor(language) }} />{language}</> : t("common.none")}</div>
             </div>
-            <div><div className="repo-detail-label">{t("repoDetails.lastPush")}</div><div className="repo-detail-value" title={new Date(repo.pushedAt).toLocaleString()}>{formatRelativeTime(repo.pushedAt)}</div></div>
-            <div><div className="repo-detail-label">{t("repoDetails.lastUpdate")}</div><div className="repo-detail-value" title={new Date(repo.updatedAt).toLocaleString()}>{formatRelativeTime(repo.updatedAt)}</div></div>
+            <div><div className="repo-detail-label">{t("repoDetails.lastPush")}</div><div className="repo-detail-value" title={new Date(repo.pushedAt).toLocaleString(browserLocale())}>{formatRelativeTime(repo.pushedAt)}</div></div>
+            <div><div className="repo-detail-label">{t("repoDetails.lastUpdate")}</div><div className="repo-detail-value" title={new Date(repo.updatedAt).toLocaleString(browserLocale())}>{formatRelativeTime(repo.updatedAt)}</div></div>
             {details?.meta?.license?.name ? <div><div className="repo-detail-label">{t("repoDetails.license")}</div><div className="repo-detail-value">{details.meta.license.name}</div></div> : null}
             {details?.meta?.default_branch ? <div><div className="repo-detail-label">{t("repoDetails.defaultBranch")}</div><div className="repo-detail-value">{details.meta.default_branch}</div></div> : null}
             {latestRelease ? <div><div className="repo-detail-label">{t("repoDetails.latestRelease")}</div><a className="repo-detail-value repo-detail-meta-link" href={latestRelease.html_url} target="_blank" rel="noreferrer" title={latestRelease.name || latestRelease.tag_name}>{latestRelease.tag_name}</a></div> : null}
@@ -772,7 +742,7 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
                   <a href={person.html_url || person.url} target="_blank" rel="noreferrer" key={`${name}-${index}`}>
                     {person.avatar_url || person.avatarUrl ? <img src={person.avatar_url || person.avatarUrl} alt="" /> : <span className="repo-detail-avatar-fallback">{name.slice(0, 1).toUpperCase()}</span>}
                     <span>{name}</span>
-                    <em title={`${person.contributions.toLocaleString()} commits contributed`} aria-label={`${person.contributions.toLocaleString()} commits contributed`}>{formatNumber(person.contributions)} commits</em>
+                    <em title={`${person.contributions.toLocaleString(browserLocale())} commits contributed`} aria-label={`${person.contributions.toLocaleString(browserLocale())} commits contributed`}>{formatNumber(person.contributions)} commits</em>
                   </a>
                   );
                 })}
@@ -991,22 +961,22 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
             <div className="repo-detail-traffic-grid">
               <div className="repo-detail-traffic-card">
                 <span className="repo-detail-traffic-label">{t("repoDetails.views14")}</span>
-                <strong>{views ? formatNumber(views.count) : "n/a"}</strong>
-                <em>{views ? t("repoDetails.uniqueVisitors", { count: formatNumber(views.uniques) }) : t("repoDetails.trafficPermissions")}</em>
+                <strong>{trafficLoading ? t("common.loading") : views?.count != null ? formatNumber(views.count) : t("common.unavailable")}</strong>
+                <em>{trafficLoading ? null : views?.uniques != null ? t("repoDetails.uniqueVisitors", { count: formatNumber(views.uniques) }) : t(trafficDetails?.viewsError === "denied" ? "metrics.denied" : "metrics.failed")}</em>
               </div>
               <div className="repo-detail-traffic-card">
                 <span className="repo-detail-traffic-label">{t("repoDetails.clones14")}</span>
-                <strong>{clones ? formatNumber(clones.count) : "n/a"}</strong>
-                <em>{clones ? t("repoDetails.uniqueCloners", { count: formatNumber(clones.uniques) }) : t("repoDetails.clonePermissions")}</em>
+                <strong>{trafficLoading ? t("common.loading") : clones?.count != null ? formatNumber(clones.count) : t("common.unavailable")}</strong>
+                <em>{trafficLoading ? null : clones?.uniques != null ? t("repoDetails.uniqueCloners", { count: formatNumber(clones.uniques) }) : t(trafficDetails?.clonesError === "denied" ? "metrics.denied" : "metrics.failed")}</em>
               </div>
             </div>
             <div className="repo-chart-grid">
-              <MiniChart title={t("repoDetails.views")} values={viewHistory} />
-              <MiniChart title={t("repoDetails.clones")} values={cloneHistory} tone="green" />
+              {!trafficLoading && views ? <MiniChart title={t("repoDetails.views")} values={viewHistory} /> : null}
+              {!trafficLoading && clones ? <MiniChart title={t("repoDetails.clones")} values={cloneHistory} tone="green" /> : null}
             </div>
-            {trafficForbidden ? (
+            {trafficDetails?.breakdownUnavailable ? (
               <div className="modal-info-banner">
-                Traffic breakdown is not available for this repository with the current GitHub permissions.
+                {t(trafficForbidden ? "metrics.denied" : "metrics.failed")}
               </div>
             ) : null}
             {referrers.length ? (
@@ -1042,14 +1012,14 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
           {activeTab === "releases" ? <section>
             <div className="modal-section-title section-title-with-count">
               <span>{t("repoDetails.releases")}</span>
-              <strong>{releasesLoading ? t("common.loading") : formatNumber(releases.length)}</strong>
+              <strong>{releasesLoading ? t("common.loading") : releasesFailed ? t("common.unavailable") : formatNumber(releases.length)}</strong>
             </div>
-            <SourceErrorBanner label={t("repoDetails.releases")} error={detailErrors.releases} />
+            <SourceErrorBanner label={t("repoDetails.releases")} error={releasesFailed && !releasesLoading ? releaseError : null} />
             {releasesLoading ? <div className="modal-empty sub">{t("repoDetails.loadingReleases")}</div> : null}
-            {!releasesLoading ? <div className="repo-detail-traffic-grid">
+            {releasesReady ? <div className="repo-detail-traffic-grid">
               <div className="repo-detail-traffic-card">
                 <span className="repo-detail-traffic-label">{t("repoDetails.releaseDownloads")}</span>
-                <strong>{formatNumber(totalReleaseDownloads)}</strong>
+                <strong>{totalReleaseDownloads === null ? "—" : formatNumber(totalReleaseDownloads)}</strong>
                 <em>{releases.length ? t("repoDetails.totalReleases", { count: formatNumber(releases.length) }) : t("repoDetails.noReleasesFound")}</em>
               </div>
               <div className="repo-detail-traffic-card">
@@ -1058,7 +1028,7 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
                 <em>{(stableReleases[0] ?? releases[0]) ? formatReleaseDate((stableReleases[0] ?? releases[0]).published_at, t("repoDetails.unpublished")) : t("repoDetails.noReleasePublished")}</em>
               </div>
             </div> : null}
-            {!releasesLoading && releases.length ? (
+            {releasesReady && releases.length ? (
               <div className="repo-detail-release-filters" role="group" aria-label={t("repoDetails.filterReleases")}>
                 {releaseFilters.filter((item) => item.key === "all" || item.count > 0).map((item) => (
                   <button
@@ -1076,7 +1046,7 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
                 ))}
               </div>
             ) : null}
-            {!releasesLoading && filteredReleases.length ? (
+            {releasesReady && filteredReleases.length ? (
               <div className="repo-detail-releases">
                 {pagedReleases.map((release) => (
                   <div className="repo-detail-release" key={release.id}>
@@ -1093,7 +1063,7 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
                         </span>
                         <span>{release.tag_name} · {formatReleaseDate(release.published_at, t("repoDetails.unpublished"))}</span>
                       </div>
-                      <span>{t("repoDetails.downloads", { count: formatNumber(release.totalDownloads) })}</span>
+                      <span>{t("repoDetails.downloads", { count: release.totalDownloads == null ? "—" : formatNumber(release.totalDownloads) })}</span>
                     </button>
                     {openReleaseIds.includes(release.id) ? (
                       <div className="repo-detail-release-assets">
@@ -1108,7 +1078,7 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
                           release.assets.map((asset) => (
                             <a href={asset.browser_download_url || release.html_url} target="_blank" rel="noreferrer" key={asset.id}>
                               <span>{asset.name}</span>
-                              <em>{t("repoDetails.downloads", { count: formatNumber(asset.download_count) })} · {formatBytes(asset.size || 0)}</em>
+                              <em>{t("repoDetails.downloads", { count: asset.download_count == null ? "—" : formatNumber(asset.download_count) })} · {formatBytes(asset.size || 0)}</em>
                             </a>
                           ))
                         ) : (
@@ -1120,9 +1090,9 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
                 ))}
               </div>
             ) : null}
-            {!releasesLoading && !releases.length ? <div className="modal-empty sub">{t("repoDetails.noReleasesAvailable")}</div> : null}
-            {!releasesLoading && releases.length && !filteredReleases.length ? <div className="modal-empty sub">{t("repoDetails.noReleasesCategory")}</div> : null}
-            {!releasesLoading && filteredReleases.length ? (
+            {releasesReady && !releases.length ? <div className="modal-empty sub">{t("repoDetails.noReleasesAvailable")}</div> : null}
+            {releasesReady && releases.length && !filteredReleases.length ? <div className="modal-empty sub">{t("repoDetails.noReleasesCategory")}</div> : null}
+            {releasesReady && filteredReleases.length ? (
               <Pagination
                 totalItems={filteredReleases.length}
                 page={safeReleasesPage}
@@ -1188,7 +1158,7 @@ export function RepositoryDetailsModal({ repo, issues, pullRequests, issuesLoade
                   <div className="ref-bar"><div className="ref-bar-fill" style={{ width: `${progress}%` }} /></div>
                   <em>
                     {formatNumber(milestone.closed_issues)} closed · {formatNumber(milestone.open_issues)} open
-                    {milestone.due_on ? ` · due ${new Date(milestone.due_on).toLocaleDateString()}` : ""}
+                    {milestone.due_on ? ` · due ${new Date(milestone.due_on).toLocaleDateString(browserLocale())}` : ""}
                   </em>
                 </a>
               );

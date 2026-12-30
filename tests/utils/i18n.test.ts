@@ -1,3 +1,4 @@
+import { translations } from "../../src/i18n/translations";
 import { describe, expect, it } from "vitest";
 import {
   LANGUAGE_STORAGE_KEY,
@@ -41,6 +42,37 @@ describe("i18n utilities", () => {
 
     expect(values.get(LANGUAGE_STORAGE_KEY)).toBe("it");
     expect(readPersistedLanguage(storage)).toBe("it");
+  });
+
+  it("covers every English key and preserves placeholders in Russian", () => {
+    const tokens = (text: string) => (text.match(/\{\w+\}/g) ?? []).sort();
+    expect(Object.keys(translations.ru).sort()).toEqual(Object.keys(translations.en).sort());
+    for (const [key, source] of Object.entries(translations.en)) {
+      const value = translations.ru[key as keyof typeof translations.en];
+      expect(value.trim(), key).not.toBe("");
+      expect(tokens(value), key).toEqual(tokens(source));
+    }
+  });
+
+  it("switches to Russian, restores it and switches back", () => {
+    let saved = "";
+    const storage = {
+      getItem: () => saved,
+      setItem: (_key: string, value: string) => { saved = value; },
+    };
+    expect(detectLanguage(["ru-RU", "en"])).toBe("ru");
+    persistLanguage(storage, "ru");
+    expect(readPersistedLanguage(storage)).toBe("ru");
+    expect(translate("ru", "summary.repos", { count: 3 })).toBe("Репозиториев: 3");
+    persistLanguage(storage, "en");
+    expect(readPersistedLanguage(storage)).toBe("en");
+  });
+
+  it.each([
+    [1, "уведомление"], [2, "уведомления"], [5, "уведомлений"],
+    [11, "уведомлений"], [21, "уведомление"],
+  ] as const)("inflects %i notifications in Russian", (count, noun) => {
+    expect(translate("ru", "confirm.markAllRead", { count, plural: "s" })).toContain(count + " " + noun);
   });
 
   it("interpolates translations", () => {

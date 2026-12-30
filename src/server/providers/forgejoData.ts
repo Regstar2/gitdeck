@@ -1,3 +1,4 @@
+import { providerRead, partial, pageRead } from "../syncBudget";
 import type {
   GhIssue,
   GhNotification,
@@ -107,19 +108,19 @@ function authHeaders(account: Account, extra?: Record<string, string>): Record<s
   };
 }
 
-const configCache = new Map<string, ProviderConfig>();
+const configCache = new WeakMap<Account, ProviderConfig>();
 
 async function resolveConfig(account: Account): Promise<ProviderConfig> {
-  const cached = configCache.get(account.providerConfigId);
+  const cached = configCache.get(account);
   if (cached) return cached;
   const cfg = await getProviderConfig(account.providerConfigId);
   if (!cfg) throw new Error(`Unknown provider config: ${account.providerConfigId}`);
-  configCache.set(account.providerConfigId, cfg);
+  configCache.set(account, cfg);
   return cfg;
 }
 
 function providerConfigOf(account: Account): ProviderConfig {
-  const cached = configCache.get(account.providerConfigId);
+  const cached = configCache.get(account);
   if (!cached) throw new Error(`Provider config for ${account.providerConfigId} not loaded`);
   return cached;
 }
@@ -137,7 +138,7 @@ async function rest<T>(account: Account, path: string, init?: RequestInit): Prom
   await resolveConfig(account);
   const config = providerConfigOf(account);
   const url = path.startsWith("http") ? path : `${config.baseUrl}${path.startsWith("/") ? path : `/${path}`}`;
-  const response = await fetch(url, {
+  const response = await providerRead(url, {
     ...init,
     headers: { ...authHeaders(account), ...((init?.headers as Record<string, string>) ?? {}) },
   });
@@ -164,7 +165,7 @@ async function restPaginate<T>(account: Account, path: string, perPage = 50, max
   let url: string | null = initialUrl;
   let pages = 0;
   while (url && pages < maxPages) {
-    const response = await fetch(url, { headers: authHeaders(account) });
+    const response = await pageRead(url, config.baseUrl, { headers: authHeaders(account) });
     const text = await response.text();
     if (!response.ok) return { ok: false, status: response.status, error: text || `HTTP ${response.status}` };
     let page: unknown;
@@ -179,18 +180,22 @@ async function restPaginate<T>(account: Account, path: string, perPage = 50, max
     url = parseNextLink(link);
     pages += 1;
   }
+  if (url) partial();
   return { ok: true, status: 200, data: collected };
 }
 
 function normalizeRepo(raw: ForgejoRepo): GhRepo {
   return {
+    id: raw.id,
     nameWithOwner: raw.full_name,
     name: raw.name,
     owner: { login: raw.owner.login ?? raw.owner.username ?? "", avatarUrl: raw.owner.avatar_url },
     description: raw.description,
+    ...((raw.stars_count ?? raw.stargazers_count) == null && { starsMissing: true }),
+    ...(raw.forks_count == null && { forksMissing: true }),
     stargazerCount: raw.stars_count ?? raw.stargazers_count ?? 0,
     forkCount: raw.forks_count ?? 0,
-    openIssueCount: raw.open_issues_count ?? 0,
+    openIssueCount: raw.open_issues_count ?? undefined,
     primaryLanguage: raw.language ? { name: raw.language } : null,
     updatedAt: raw.updated_at,
     pushedAt: raw.pushed_at ?? raw.updated_at,

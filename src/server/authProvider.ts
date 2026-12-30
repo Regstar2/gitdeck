@@ -1,3 +1,4 @@
+import { currentSession, assertCurrent } from "./analyticsSession";
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { getActive as getActiveAccountFromStore, init as initAccountStore } from "./accountStore";
@@ -61,7 +62,6 @@ async function fetchLogin(token: string): Promise<{ login: string | null; scope:
 }
 
 async function loadGhCliToken(): Promise<CachedToken> {
-  if (ghCache && Date.now() - ghCache.fetchedAt < GH_CACHE_TTL_MS) return ghCache;
   let stdout: string;
   try {
     const result = await execFileAsync("gh", ["auth", "token"], { timeout: 5000 });
@@ -76,6 +76,7 @@ async function loadGhCliToken(): Promise<CachedToken> {
   }
   const token = stdout.trim();
   if (!token) throw new Error("gh auth token returned an empty token. Run 'gh auth login' first.");
+  if (ghCache?.token === token && Date.now() - ghCache.fetchedAt < GH_CACHE_TTL_MS) return ghCache;
   const { login, scope } = await fetchLogin(token);
   ghCache = { token, login, scope, fetchedAt: Date.now() };
   return ghCache;
@@ -135,6 +136,9 @@ export async function getActiveAccount(): Promise<Account | null> {
 }
 
 export async function getActiveToken(): Promise<string | null> {
+  assertCurrent();
+  const session = currentSession();
+  if (session) return session.account.providerKind === "github" ? session.account.accessToken : null;
   const mode = getAuthMode();
   if (mode === "gh-cli") {
     const cached = await loadGhCliToken();

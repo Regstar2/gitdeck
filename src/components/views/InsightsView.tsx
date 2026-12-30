@@ -3,6 +3,7 @@ import { formatNumber, formatRelativeTime } from "../../utils/format";
 import { useI18n } from "../../i18n/I18nProvider";
 
 interface InsightsViewProps {
+  status: "loading" | "ready" | "failed";
   insights: RepoInsight[];
   reposByName: Map<string, GhRepo>;
   onRepoClick: (repo: GhRepo) => void;
@@ -11,6 +12,7 @@ interface InsightsViewProps {
 }
 
 export function InsightsView({
+  status,
   insights,
   reposByName,
   onRepoClick,
@@ -18,6 +20,9 @@ export function InsightsView({
   emptyTextKey = "insights.emptyText",
 }: InsightsViewProps) {
   const { language, t } = useI18n();
+  if (status !== "ready") {
+    return <div className="empty">{t(status === "loading" ? "common.loading" : "metrics.failed")}</div>;
+  }
   if (!insights.length) {
     return <div className="empty"><div className="big">{t(emptyTitleKey)}</div><div>{t(emptyTextKey)}</div></div>;
   }
@@ -39,8 +44,12 @@ export function InsightsView({
             <div className="insight-meta">
               <span>{t("insights.openIssues", { count: insight.issueCount })}</span>
               <span>{t("insights.stale", { count: insight.staleIssueCount })}</span>
-              <span>{t("insights.views", { count: formatNumber(insight.viewsCount) })}</span>
-              <span>{t("insights.downloads", { count: formatNumber(insight.totalDownloads) })}</span>
+              <span>{insight.viewsCount == null
+                ? `${t("repoDetails.views")}: ${t(insight.viewsError === "denied" ? "metrics.denied" : "metrics.failed")}`
+                : t("insights.views", { count: formatNumber(insight.viewsCount) })}</span>
+              <span>{insight.totalDownloads == null
+                ? `${t("repoDetails.releaseDownloads")}: ${t(insight.releasesError === "denied" ? "metrics.denied" : "metrics.failed")}`
+                : t("insights.downloads", { count: formatNumber(insight.totalDownloads) })}</span>
               {insight.securityAlertsCount > 0 ? <span>{t("insights.securityAlerts", { count: formatNumber(insight.securityAlertsCount) })}</span> : null}
               <span>{t("repo.pushed", { time: repo.pushedAt ? formatRelativeTime(repo.pushedAt, Date.now(), language) : "-" })}</span>
             </div>

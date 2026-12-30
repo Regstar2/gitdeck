@@ -1,3 +1,4 @@
+import { currentSession } from "../analyticsSession";
 import { getProviderConfig } from "../accountStore";
 import { ForgejoProvider } from "./forgejo";
 import { GitHubProvider } from "./github";
@@ -18,10 +19,12 @@ function build(config: ProviderConfig): Provider {
 }
 
 export async function getProvider(providerConfigId: string): Promise<Provider> {
-  const cached = cache.get(providerConfigId);
-  if (cached) return cached;
+  const bound = currentSession()?.provider;
+  if (bound?.config.id === providerConfigId) return bound;
   const config = await getProviderConfig(providerConfigId);
   if (!config) throw new Error(`Unknown provider config: ${providerConfigId}`);
+  const cached = cache.get(providerConfigId);
+  if (cached?.config === config) return cached;
   const provider = build(config);
   cache.set(providerConfigId, provider);
   return provider;

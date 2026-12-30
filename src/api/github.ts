@@ -1,5 +1,5 @@
 import { interpretUpstreamJson } from "../utils/upstreamResponse";
-import { getEtag, peek, setEtag, swr } from "./cache";
+import { cacheGeneration, getEtag, peek, setEtag, swr } from "./cache";
 import type {
   ApiError,
   CIHealthData,
@@ -31,13 +31,35 @@ export class AuthRequiredClientError extends Error {
   }
 }
 
+let selectedSession: string | null = null;
+
+export function selectSession(id: string | null) {
+  selectedSession = id;
+}
+
+export async function fetchForSession(url: string, init?: RequestInit) {
+  const headers = new Headers(init?.headers);
+  if (selectedSession) headers.set("X-Gitdeck-Session", selectedSession);
+  const response = await fetch(url, { cache: "no-store", ...init, headers });
+  const offline = response.headers.get("X-Gitdeck-Offline");
+  if (offline && offline !== "online") window.dispatchEvent(new CustomEvent("gitdeck-offline", { detail: offline }));
+  const actual = response.headers.get("X-Gitdeck-Session");
+  if (selectedSession && ((actual && actual !== selectedSession) || response.status === 401 || response.status === 409)) {
+    window.dispatchEvent(new Event("gitdeck-session-changed"));
+    if (response.status !== 401) throw new DOMException("Account changed", "AbortError");
+  }
+  return response;
+}
+
 async function readJson<T>(url: string, init?: RequestInit, cacheKey?: string): Promise<T> {
+  const version = cacheGeneration();
   const headers = new Headers(init?.headers);
   if (cacheKey) {
     const prior = getEtag(cacheKey);
     if (prior) headers.set("If-None-Match", prior);
   }
-  const response = await fetch(url, { cache: "no-store", ...init, headers });
+  const response = await fetchForSession(url, { ...init, headers });
+  if (cacheKey && version !== cacheGeneration()) throw new DOMException("Account changed", "AbortError");
   if (response.status === 304 && cacheKey) {
     const cached = peek<T>(cacheKey);
     if (cached) return cached;
@@ -59,7 +81,7 @@ async function readJson<T>(url: string, init?: RequestInit, cacheKey?: string): 
   if (!response.ok || maybeError.ok === false) {
     throw new Error(maybeError.error || `Request failed: ${response.status}`);
   }
-  if (cacheKey) {
+  if (cacheKey && version === cacheGeneration()) {
     const newEtag = response.headers.get("ETag");
     if (newEtag) setEtag(cacheKey, newEtag);
   }
@@ -120,6 +142,7 @@ export function logoutAuth(): Promise<{ ok: true }> {
 }
 
 export interface AccountSummary {
+  sessionId?: string | null;
   id: string;
   providerKind: "github" | "forgejo" | "gitlab";
   providerConfigId: string;
@@ -142,6 +165,7 @@ export interface AccountSummary {
 }
 
 export interface AccountsList {
+  sessionId?: string | null;
   ok: true;
   accounts: AccountSummary[];
   activeId: string | null;
@@ -272,6 +296,11 @@ export function fetchDependents(repo: string): Promise<{ ok: true; items: Depend
   return readJson(`/api/mentions/dependents?${query.toString()}`);
 }
 
+export function fetchReactions(repo: string, days: number, end: number, signal: AbortSignal) {
+  const query = new URLSearchParams({ repo, days: String(days), end: String(end) });
+  return readJson<{ results: import("../utils/reactions").Result[] }>(`/api/reactions?${query}`, { signal });
+}
+
 export function fetchRepoTraffic(repo: string): Promise<RepoTrafficDetails> {
   const query = new URLSearchParams({ repo });
   return readJson(`/api/mentions/referrers?${query.toString()}`);
@@ -339,4 +368,56 @@ export function moveProjectItem(payload: {
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(payload),
   });
+}
+
+export function agentScope(signal: AbortSignal) {
+  return readJson<{ key: string }>("/api/activity?mode=scope", { signal });
+}
+
+export function fetchAgents(repo: string, days: number, end: string, signal: AbortSignal) {
+  const query = new URLSearchParams({ mode: "agents", repo, days: String(days), end });
+  return readJson<{ key: string; data: import("../utils/agents").Snapshot }>(`/api/activity?${query}`, { signal });
+}
+
+export function fetchActivity(repo: string, days: number, end: string, signal: AbortSignal) {
+  const query = new URLSearchParams({ repo, days: String(days), end });
+  return readJson<{ data: import("../utils/activity").Activity }>(`/api/activity?${query}`, { signal });
+}
+
+export function fetchActionRuns(repo: string, days: number, end: string, signal: AbortSignal) {
+  const query = new URLSearchParams({ repo, days: String(days), end });
+  return readJson<{ data: import("../utils/actionRuns").Report }>(`/api/action-runs?${query}`, { signal });
+}
+
+export function analyticsSync(body?: { manual: true } | { enabled: boolean; ids: string[] }) {
+  type Counts = { requested: number; recorded: number; failed: number; unavailable: number };
+  return readJson<{
+    resumed: boolean; phase: "running" | "complete" | "partial" | "blocked" | null;
+    gaps: import("../utils/recovery").Work["gaps"];
+    intervals: import("../utils/recovery").Work["intervals"];
+    events: NonNullable<import("../utils/recovery").Work["events"]>;
+    enabled: boolean; ids: string[]; running: boolean; source: "manual" | "scheduled" | null;
+    attempt: number | null; collected: number | null; next: number | null; retryAt: number | null;
+    reason: string | null; result: { repositories: Counts; metrics: Counts } | null;
+  }>("/api/analytics-sync", body ? {
+    method: "POST", headers: { "Content-Type": "application/json", "X-Gitdeck-Sync": "1" },
+    body: JSON.stringify(body),
+  } : undefined);
+}
+
+export function fetchHistory(query: string, signal: AbortSignal, local?: string) {
+  if (local) return readJson<import("../utils/historyReport").Report>("/api/offline/history?" + query,
+    { signal, headers: { "X-Gitdeck-Local": local } });
+  return readJson<import("../utils/historyReport").Report>("/api/analytics-history?" + query, { signal });
+}
+
+export function offlineState(account: string, edit?: { days: number; clear: boolean }) {
+  return readJson<import("../utils/offline").OfflineState>("/api/offline", {
+    headers: { "X-Gitdeck-Local": account, "Content-Type": "application/json" },
+    method: edit ? "POST" : "GET", body: JSON.stringify(edit),
+  });
+}
+
+export function fetchWeekly(query: URLSearchParams, signal: AbortSignal) {
+  return readJson<import("../server/weekly").Weekly>("/api/analytics-history?" + query, { signal });
 }

@@ -138,7 +138,7 @@ export function useDashboardData(options: UseDashboardDataOptions): DashboardDat
 
     if (!cachedRepos && !cachedIssues && !cachedPrs) {
       const persisted = readStatsCache();
-      if (persisted) {
+      if (accountKey && persisted?.accountKey === accountKey) {
         setRepos(persisted.repos as GhRepo[]);
         setOwners(persisted.owners);
         setIssues(persisted.issues as GhIssue[]);
@@ -236,7 +236,7 @@ export function useDashboardData(options: UseDashboardDataOptions): DashboardDat
         return false;
       }).then((ok) => finish("prs", ok));
     }
-  }, []);
+  }, [accountKey]);
 
   const loadAll = useCallback((fresh = false) => loadData(allDashboardResources(), fresh), [loadData]);
 
@@ -261,8 +261,9 @@ export function useDashboardData(options: UseDashboardDataOptions): DashboardDat
 
   useEffect(() => {
     if (repos.length === 0 && issues.length === 0 && pullRequests.length === 0) return;
-    writeStatsCache({ repos, owners, issues, pullRequests, fetchedAt });
-  }, [repos, owners, issues, pullRequests, fetchedAt]);
+    if (!accountKey) return;
+    writeStatsCache({ accountKey, repos, owners, issues, pullRequests, fetchedAt });
+  }, [accountKey, repos, owners, issues, pullRequests, fetchedAt]);
 
   return {
     issues,

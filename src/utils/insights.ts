@@ -4,13 +4,15 @@ const DAY_MS = 86_400_000;
 const RECENT_RELEASE_DAYS = 30;
 
 export interface RepoInsightInput {
+  viewsError?: "denied" | "failed" | null;
+  releasesError?: "denied" | "failed" | null;
   repo: GhRepo;
   issues: GhIssue[];
-  viewsCount?: number;
-  viewsUniques?: number;
-  releaseCount?: number;
-  totalDownloads?: number;
-  recentDownloads?: number;
+  viewsCount?: number | null;
+  viewsUniques?: number | null;
+  releaseCount?: number | null;
+  totalDownloads?: number | null;
+  recentDownloads?: number | null;
   latestReleasePublishedAt?: string | null;
   securityAlertsCount?: number;
   securityAlertsUnavailable?: boolean;
@@ -35,11 +37,11 @@ export function buildRepoInsight(input: RepoInsightInput): RepoInsight {
   const daysSinceUpdate = Math.floor((now - new Date(input.repo.updatedAt).getTime()) / DAY_MS);
   const starsDelta = historyDelta(input.repo, "stars");
   const forksDelta = historyDelta(input.repo, "forks");
-  const viewsCount = input.viewsCount ?? 0;
-  const viewsUniques = input.viewsUniques ?? 0;
-  const releaseCount = input.releaseCount ?? 0;
-  const totalDownloads = input.totalDownloads ?? 0;
-  const recentDownloads = input.recentDownloads ?? 0;
+  const viewsCount = input.viewsCount ?? null;
+  const viewsUniques = input.viewsUniques ?? null;
+  const releaseCount = input.releaseCount ?? null;
+  const totalDownloads = input.totalDownloads ?? null;
+  const recentDownloads = input.recentDownloads ?? null;
   const latestReleasePublishedAt = input.latestReleasePublishedAt ?? null;
   const securityAlertsCount = input.securityAlertsCount ?? 0;
   const securityAlertsUnavailable = input.securityAlertsUnavailable ?? false;
@@ -49,14 +51,15 @@ export function buildRepoInsight(input: RepoInsightInput): RepoInsight {
   healthScore -= Math.min(24, staleIssueCount * 8);
   healthScore -= Math.min(18, repoIssues.length * 3);
   if (daysSincePush > 14) healthScore -= Math.min(20, Math.floor((daysSincePush - 14) / 7) * 4);
-  if (daysSinceRelease !== null && daysSinceRelease > 120 && viewsCount > 150) healthScore -= 12;
-  if (latestReleasePublishedAt === null && viewsCount > 150) healthScore -= 10;
+  if (daysSinceRelease !== null && daysSinceRelease > 120 && viewsCount !== null && viewsCount > 150) healthScore -= 12;
+  if (releaseCount === 0 && viewsCount !== null && viewsCount > 150) healthScore -= 10;
   healthScore -= Math.min(18, securityAlertsCount * 3);
   if (daysSincePush <= 7) healthScore += 10;
   if ((starsDelta ?? 0) > 0) healthScore += Math.min(8, starsDelta ?? 0);
   if ((forksDelta ?? 0) > 0) healthScore += Math.min(4, forksDelta ?? 0);
-  if (recentDownloads > 0) healthScore += Math.min(10, Math.floor(recentDownloads / 25));
-  if (viewsCount > 0 && totalDownloads > 0) healthScore += Math.min(6, Math.floor(totalDownloads / Math.max(viewsCount, 1) * 10));
+  // Score lifetime reach independently of the 14-day traffic window.
+  if (totalDownloads !== null) healthScore += Math.min(6, Math.floor(Math.log10(1 + totalDownloads)));
+  if (recentDownloads !== null && recentDownloads > 0) healthScore += Math.min(10, Math.floor(recentDownloads / 25));
   healthScore = clamp(Math.round(healthScore), 0, 100);
 
   const alerts: string[] = [];
@@ -66,22 +69,21 @@ export function buildRepoInsight(input: RepoInsightInput): RepoInsight {
   if (securityAlertsCount > 0) alerts.push(`${securityAlertsCount} open security alerts need attention.`);
   if (staleIssueCount >= 3) alerts.push(`${staleIssueCount} stale issues need attention.`);
   if (daysSincePush > 45 && repoIssues.length > 0) alerts.push(`No push for ${daysSincePush} days while issues remain open.`);
-  if (viewsCount > 250 && (daysSinceRelease === null || daysSinceRelease > 120)) alerts.push("Traffic is active but the release cadence is cold.");
-  if (totalDownloads > 100 && staleIssueCount >= 2) alerts.push("Downloads are healthy, but maintenance debt is building up.");
+  if (viewsCount !== null && viewsCount > 250 && (releaseCount === 0 || (daysSinceRelease !== null && daysSinceRelease > 120))) alerts.push("Traffic is active but the release cadence is cold.");
+  if (totalDownloads !== null && totalDownloads > 100 && staleIssueCount >= 2) alerts.push("Downloads are healthy, but maintenance debt is building up.");
 
-  if (viewsCount > 200 && totalDownloads < 50) opportunities.push("Traffic is landing, but downloads are not converting yet.");
   if ((starsDelta ?? 0) >= 5 || (forksDelta ?? 0) >= 3) opportunities.push("Momentum is growing; this repo could use a stronger release push.");
-  if (releaseCount === 0 && viewsCount > 100) opportunities.push("This repo gets attention without any formal releases.");
-  if (repoIssues.length === 0 && viewsCount > 0 && totalDownloads > 0) opportunities.push("Healthy adoption with low support load; a good candidate for promotion.");
+  if (releaseCount === 0 && viewsCount !== null && viewsCount > 100) opportunities.push("This repo gets attention without any formal releases.");
+  if (repoIssues.length === 0 && viewsCount !== null && viewsCount > 0 && totalDownloads !== null && totalDownloads > 0) opportunities.push("Healthy adoption with low support load; a good candidate for promotion.");
 
-  if (daysSinceRelease !== null && daysSinceRelease <= RECENT_RELEASE_DAYS && viewsCount > 0) {
+  if (daysSinceRelease !== null && daysSinceRelease <= RECENT_RELEASE_DAYS && viewsCount !== null && viewsCount > 0) {
     correlations.push("Recent release activity overlaps with active repository traffic.");
   }
-  if (viewsCount > 0 && recentDownloads > 0) correlations.push("Traffic is converting into recent release downloads.");
-  if (viewsCount > 0 && totalDownloads > viewsCount) correlations.push("Downloads exceed the last 14 days of views, suggesting long-tail adoption.");
 
   return {
     repo: input.repo.nameWithOwner,
+    viewsError: input.viewsError,
+    releasesError: input.releasesError,
     issueCount: repoIssues.length,
     staleIssueCount,
     daysSincePush,

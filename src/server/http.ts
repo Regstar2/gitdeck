@@ -1,8 +1,19 @@
+import { AsyncLocalStorage } from "node:async_hooks";
 import { createHash } from "node:crypto";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { readFile } from "node:fs/promises";
 import { extname, resolve } from "node:path";
 import { CLIENT_DIR } from "./config";
+
+// Delay JSON publication until the selected identity is rechecked.
+const responses = new AsyncLocalStorage<{ publish?: () => void }>();
+
+export async function deferResponse(job: () => void | Promise<void>) {
+  const slot: { publish?: () => void } = {};
+  await responses.run(slot, job);
+  if (!slot.publish) throw new Error("Missing API response");
+  return slot.publish;
+}
 
 const STATIC_TYPES: Record<string, string> = {
   ".css": "text/css; charset=utf-8",
@@ -24,6 +35,11 @@ export function send(res: ServerResponse, status: number, body: string | Buffer,
 }
 
 export function sendJson(res: ServerResponse, status: number, obj: unknown): void {
+  const slot = responses.getStore();
+  if (slot) {
+    slot.publish = () => sendJson(res, status, obj);
+    return;
+  }
   send(res, status, JSON.stringify(obj), "application/json; charset=utf-8");
 }
 
@@ -33,6 +49,11 @@ export function sendJsonCacheable(
   status: number,
   obj: unknown,
 ): void {
+  const slot = responses.getStore();
+  if (slot) {
+    slot.publish = () => sendJsonCacheable(req, res, status, obj);
+    return;
+  }
   if (status !== 200) return sendJson(res, status, obj);
   const body = JSON.stringify(obj);
   const etag = `W/"${createHash("sha1").update(body).digest("base64url")}"`;

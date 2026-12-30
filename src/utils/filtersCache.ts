@@ -21,6 +21,7 @@ export interface CachedFilters {
     search: string;
     orgs: string[];
     repos: string[];
+    milestone?: string;
     boards?: string[];
     excludedBoards?: string[];
     boardMode?: "include" | "exclude";
@@ -89,6 +90,7 @@ function validateShape(parsed: unknown): parsed is CachedFilters {
   if (typeof issueF.search !== "string") return false;
   if (!isStringArray(issueF.orgs)) return false;
   if (!isStringArray(issueF.repos)) return false;
+  if (issueF.milestone !== undefined && typeof issueF.milestone !== "string") return false;
   if (issueF.boards !== undefined && !isStringArray(issueF.boards)) return false;
   if (issueF.excludedBoards !== undefined && !isStringArray(issueF.excludedBoards)) return false;
   if (issueF.boardMode !== undefined && (typeof issueF.boardMode !== "string" || !VALID_BOARD_MODES.has(issueF.boardMode))) return false;
@@ -122,9 +124,9 @@ function validateShape(parsed: unknown): parsed is CachedFilters {
  * Read cached filters from localStorage.
  * Returns null if no cache exists, data is unparseable, or shape is invalid.
  */
-export function readFiltersCache(): CachedFilters | null {
+export function readFiltersCache(scope = ""): CachedFilters | null {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY + scope);
     if (!raw) return null;
     const parsed = JSON.parse(raw);
     if (!validateShape(parsed)) return null;
@@ -175,6 +177,7 @@ export function hydrateFilters(cached: CachedFilters): {
       search: cached.issueFilters.search,
       orgs: new Set(cached.issueFilters.orgs),
       repos: new Set(cached.issueFilters.repos),
+      milestone: cached.issueFilters.milestone,
       boards: new Set(cached.issueFilters.boards ?? []),
       excludedBoards: new Set(cached.issueFilters.excludedBoards ?? []),
       boardMode: cached.issueFilters.boardMode ?? "include",
@@ -208,6 +211,7 @@ export function writeFiltersCache(
   issueFilters: IssueFilters,
   prFilters: PullRequestFilters,
   sorts?: { issueSort: string; prSort: string; repoSort: string },
+  scope = "",
 ): void {
   try {
     const entry: CachedFilters = {
@@ -223,6 +227,7 @@ export function writeFiltersCache(
         search: issueFilters.search,
         orgs: [...issueFilters.orgs],
         repos: [...issueFilters.repos],
+        milestone: issueFilters.milestone,
         boards: [...issueFilters.boards],
         excludedBoards: [...issueFilters.excludedBoards],
         boardMode: issueFilters.boardMode,
@@ -249,7 +254,7 @@ export function writeFiltersCache(
       sorts: sorts ? { ...sorts } : undefined,
       savedAt: Date.now(),
     };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(entry));
+    localStorage.setItem(STORAGE_KEY + scope, JSON.stringify(entry));
   } catch {
     // Quota exceeded or private browsing — ignore silently
   }
@@ -258,9 +263,9 @@ export function writeFiltersCache(
 /**
  * Remove cached filters (e.g. on logout or "Clear all" reset).
  */
-export function clearFiltersCache(): void {
+export function clearFiltersCache(scope = ""): void {
   try {
-    localStorage.removeItem(STORAGE_KEY);
+    localStorage.removeItem(STORAGE_KEY + scope);
   } catch {
     // Ignore
   }

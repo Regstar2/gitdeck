@@ -1,3 +1,5 @@
+import { verifyPublication } from "./analyticsRoute";
+import { assertCurrent, historyPath, sessionState } from "./analyticsSession";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { DailyRepoDigest, GhIssue, GhRepo } from "../types/github";
@@ -10,28 +12,24 @@ import { maybeGenerateOpenAIDigest } from "./openaiDigest";
 
 const MAX_DIGEST_DAYS = 120;
 
-let digestsCache: DailyDigestRecord[] | null = null;
-let digestsLoadPromise: Promise<DailyDigestRecord[]> | null = null;
+const state = sessionState<{ loaded?: Promise<DailyDigestRecord[]>; writing?: Promise<void> }>(() => ({}));
 
-async function loadDigests(): Promise<DailyDigestRecord[]> {
-  if (digestsCache) return digestsCache;
-  if (digestsLoadPromise) return digestsLoadPromise;
-  digestsLoadPromise = (async () => {
-    try {
-      const raw = await readFile(DIGESTS_PATH, "utf-8");
-      digestsCache = JSON.parse(raw) as DailyDigestRecord[];
-    } catch {
-      digestsCache = [];
-    }
-    return digestsCache;
-  })();
-  return digestsLoadPromise;
+function loadDigests(): Promise<DailyDigestRecord[]> {
+  const entry = state.get();
+  return entry.loaded ??= readFile(historyPath(DIGESTS_PATH), "utf-8")
+    .then(raw => JSON.parse(raw) as DailyDigestRecord[])
+    .catch(() => ([]));
 }
 
 async function saveDigests(): Promise<void> {
-  if (!digestsCache) return;
-  await mkdir(DATA_DIR, { recursive: true });
-  await writeFile(DIGESTS_PATH, JSON.stringify(digestsCache));
+  const entry = state.get();
+  const records = await loadDigests();
+  const write = async () => {
+    await mkdir(DATA_DIR, { recursive: true });
+    await writeFile(historyPath(DIGESTS_PATH), JSON.stringify(records));
+  };
+  entry.writing = (entry.writing ?? Promise.resolve()).then(write, write);
+  await entry.writing;
 }
 
 export async function recordDailyDigest(repos: GhRepo[], issues: GhIssue[]): Promise<void> {
@@ -47,6 +45,8 @@ export async function recordDailyDigest(repos: GhRepo[], issues: GhIssue[]): Pro
       }
     }),
   );
+  await verifyPublication();
+  assertCurrent();
   const today = buildDailyDigestRecord(activeRepos, issues, Date.now(), new Map(securityEntries.map(([repo, summary]) => [repo, {
     securityAlertsCount: summary.totalOpen,
     securityAlertsUnavailable: summary.unavailable,

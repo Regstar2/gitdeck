@@ -1,4 +1,5 @@
-import { useEffect, useRef } from "react";
+import { topicGroups } from "../../utils/topics";
+import { Fragment, type ReactNode, useEffect, useRef } from "react";
 import type { GhIssue, GhRepo, RepoInsight } from "../../types/github";
 import { getLanguageColor } from "../../utils/colors";
 import { formatNumber, formatRelativeTime } from "../../utils/format";
@@ -8,6 +9,8 @@ import { ForkIcon, IssueIcon, StarIcon } from "../common/Icons";
 import { useI18n } from "../../i18n/I18nProvider";
 
 interface RepoGridProps {
+  groupLabel?: (key: string) => string;
+  renderPin?: (repo: GhRepo) => ReactNode;
   repos: GhRepo[];
   issues: GhIssue[];
   insightsByRepo: Map<string, RepoInsight>;
@@ -18,10 +21,11 @@ interface RepoGridProps {
   onVisibleReposChange?: (repos: string[]) => void;
 }
 
-export function RepoGrid({ repos, issues, insightsByRepo, onRepoClick, onIssuesClick, onStarsClick, onForksClick, onVisibleReposChange }: RepoGridProps) {
+export function RepoGrid({ groupLabel, renderPin, repos, issues, insightsByRepo, onRepoClick, onIssuesClick, onStarsClick, onForksClick, onVisibleReposChange }: RepoGridProps) {
   const { language, t } = useI18n();
   const gridRef = useRef<HTMLDivElement>(null);
-  const repoKey = repos.map((repo) => repo.nameWithOwner).join("\n");
+  const groups: [string, GhRepo[]][] = groupLabel ? topicGroups(repos) : [["", repos]];
+  const repoKey = JSON.stringify(groups.map(([key, rows]) => [key, rows.map(repo => repo.nameWithOwner)]));
 
   useEffect(() => {
     if (!onVisibleReposChange || !gridRef.current) return;
@@ -52,7 +56,9 @@ export function RepoGrid({ repos, issues, insightsByRepo, onRepoClick, onIssuesC
 
   return (
     <div className="repos-grid" ref={gridRef}>
-      {repos.map((repo) => {
+      {groups.map(([key, rows]) => <Fragment key={key}>
+        {groupLabel && <h3 style={{ gridColumn: "1 / -1", overflowWrap: "anywhere" }}>{groupLabel(key)} ({rows.length})</h3>}
+        {rows.map((repo) => {
         const issueCount = issueCountForRepo(issues, repo.nameWithOwner, repo.openIssueCount);
         const primaryLanguage = repo.primaryLanguage?.name;
         const insight = insightsByRepo.get(repo.nameWithOwner);
@@ -72,6 +78,7 @@ export function RepoGrid({ repos, issues, insightsByRepo, onRepoClick, onIssuesC
               <div className="rc-title">
                 <a href={repo.url} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}><span className="owner">{repo.owner.login}</span><span className="slash">/</span>{repo.name}</a>
               </div>
+              {renderPin?.(repo)}
               <div className="repo-badges">
                 {repo.isPrivate ? <span className="rb private">{t("repo.private")}</span> : <span className="rb">{t("repo.public")}</span>}
                 {repo.isArchived ? <span className="rb archived">{t("repo.archived")}</span> : null}
@@ -95,7 +102,8 @@ export function RepoGrid({ repos, issues, insightsByRepo, onRepoClick, onIssuesC
             </div>
           </article>
         );
-      })}
+        })}
+      </Fragment>)}
     </div>
   );
 }
