@@ -1,7 +1,7 @@
 import { expect, it, vi } from "vitest";
 
 const execute = vi.hoisted(() => vi.fn());
-vi.mock("node:child_process", () => ({ execFile: execute }));
+vi.mock("node:child_process", () => ({ default: { execFile: execute }, execFile: execute }));
 import { readGhToken } from "../../src/server/ghCli";
 
 it("hides one CLI process for overlapping reads and retries after failure or account change", async () => {
