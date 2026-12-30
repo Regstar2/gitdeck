@@ -460,9 +460,11 @@ function AccountApp() {
   useEffect(() => localStorage.setItem("gitdeck.reposPageSize", String(repoPageSize)), [repoPageSize]);
   useEffect(() => localStorage.setItem("gitdeck.inboxPageSize", String(inboxPageSize)), [inboxPageSize]);
 
+  const [feedSession, setFeedSession] = useState<string | null>();
   const refreshNotifications = useCallback(async (fresh = false) => {
     try {
       const data = await fetchNotifications(fresh);
+      setFeedSession(activeAccount?.sessionId);
       setNotifications(data.notifications);
       if (data.pollInterval) setPollInterval(data.pollInterval);
     } catch {
@@ -470,7 +472,7 @@ function AccountApp() {
     } finally {
       setNotificationsLoaded(true);
     }
-  }, []);
+  }, [activeAccount?.sessionId]);
 
   useEffect(() => {
     if (authState !== "authenticated" || tab !== "inbox") return;
@@ -964,7 +966,8 @@ function AccountApp() {
           {tab === "inbox" ? (
             <>
             {scope && activeAccount?.providerKind === "github" && !activeAccount.ephemeral && reposLoaded && !dataStale && (
-              <ProjectAlerts key={activeAccount.sessionId ?? scope} scope={scope} repos={repos} />
+              <ProjectAlerts key={activeAccount.sessionId ?? scope} scope={scope} repos={repos}
+                feed={activeAccount.sessionId && feedSession === activeAccount.sessionId ? notifications : undefined} />
             )}
             <InboxView
               items={mailboxItems}
