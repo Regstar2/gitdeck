@@ -1,3 +1,4 @@
+import { useChoice } from "../SavedViews";
 import { useEffect, useState } from "react";
 import { fetchActivity } from "../../api/github";
 import { useI18n } from "../../i18n/I18nProvider";
@@ -11,8 +12,8 @@ const labels = ["activity.commits", "activity.issues", "closed.total", "activity
 export function ActivityDetails({ rows }: { rows: GhRepo[] }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
-  const [repo, setRepo] = useState("");
-  const [days, setDays] = useState(30);
+  const [repo, setRepo] = useChoice("activityRepo", "");
+  const [days, setDays] = useChoice("activityDays", 30);
 
   const names = rows.map(r => r.nameWithOwner);
   const selection = JSON.stringify(repo ? [repo] : names);

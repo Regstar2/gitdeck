@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useChoice } from "../SavedViews";
 import { useI18n } from "../../i18n/I18nProvider";
 import type { GhRepo, RepoInsight } from "../../types/github";
 import { releaseActivity } from "../../utils/releaseActivity";
@@ -7,8 +7,8 @@ export function ReleaseActivity({ repos, insights, now }: {
   repos: GhRepo[]; insights: RepoInsight[]; now: number;
 }) {
   const { t, language } = useI18n();
-  const [days, setDays] = useState(30);
-  const [kind, setKind] = useState("all");
+  const [days, setDays] = useChoice("releaseDays", 30);
+  const [kind, setKind] = useChoice("releaseKind", "all");
   const { rows, chart, total, partial } = releaseActivity(
     repos.map(r => r.nameWithOwner), insights, days, kind, now
   );

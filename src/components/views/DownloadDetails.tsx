@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useChoice } from "../SavedViews";
 import { useI18n } from "../../i18n/I18nProvider";
 import type { GhRepo, RepoInsight } from "../../types/github";
 import { windowTotal } from "../../utils/downloads";
@@ -7,7 +7,7 @@ export function DownloadDetails({ rows, insights, now }: {
   rows: GhRepo[]; insights: RepoInsight[]; now: number;
 }) {
   const { t, language } = useI18n();
-  const [days, setDays] = useState(30);
+  const [days, setDays] = useChoice("downloadDays", 30);
   const byRepo = new Map(insights.map(i => [i.repo.toLowerCase(), i]));
   const data = rows.map(({ nameWithOwner: name }) => {
     const insight = byRepo.get(name.toLowerCase());

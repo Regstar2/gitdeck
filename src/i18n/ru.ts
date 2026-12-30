@@ -1,6 +1,16 @@
 import type { en } from "./en";
 
 export const ru: Record<keyof typeof en, string> = {
+  "views.title": "Сохранённые виды",
+  "views.name": "Название",
+  "views.new": "Сохранить как новый",
+  "views.update": "Обновить",
+  "views.rename": "Переименовать",
+  "views.delete": "Удалить",
+  "views.changed": "Есть изменения",
+  "views.error": "Не удалось прочитать или сохранить виды",
+  "views.missing": "Недоступные фильтры",
+  "views.reset": "Сбросить фильтры",
   "report.generated": "Сформировано",
   "report.coverage": "Без исходного замера или при пропусках изменение может быть недоступно. Покрытие в днях.",
   "report.select": "Выберите репозитории",

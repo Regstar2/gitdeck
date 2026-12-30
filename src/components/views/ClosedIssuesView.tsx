@@ -1,3 +1,4 @@
+import { useChoice } from "../SavedViews";
 import { fetchForSession } from "../../api/github";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../../i18n/I18nProvider";
@@ -13,8 +14,8 @@ interface Props {
 export function ClosedIssuesView({ account, names, visible, refresh }: Props) {
   const { t, language } = useI18n();
   const [enabled, setEnabled] = useState(false);
-  const [preset, setPreset] = useState("30");
-  const [custom, setCustom] = useState(() => presetRange(30));
+  const [preset, setPreset] = useChoice("period", "30");
+  const [custom, setCustom] = useChoice("custom", presetRange(30));
   const [retry, setRetry] = useState(0);
   const [result, setResult] = useState<{ key: string; groups?: ClosedIssueGroup[] }>();
   const lastRefresh = useRef({ refresh, retry });

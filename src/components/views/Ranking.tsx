@@ -1,3 +1,4 @@
+import { useChoice } from "../SavedViews";
 import { rankingCsv } from "../../utils/rankingCsv";
 import { useState } from "react";
 import { useI18n } from "../../i18n/I18nProvider";
@@ -12,7 +13,7 @@ type Props = { rows: GhRepo[]; insights: RepoInsight[]; generatedAt: string; fet
 
 export function Ranking(props: Props) {
   const { t } = useI18n();
-  const [metric, setMetric] = useState<Metric>("stars");
+  const [metric, setMetric] = useChoice("metric", "stars");
   const scope = JSON.stringify(props.rows.map(r => r.nameWithOwner));
   return <section className="insight-card">
     <h3>{t("ranking.title")}</h3>
@@ -25,8 +26,8 @@ export function Ranking(props: Props) {
 
 function Results({ rows, insights, generatedAt, fetchedAt, authError, failed, open, metric, scope }: Props & { metric: Metric; scope: string }) {
   const { t, language } = useI18n();
-  const [ascending, setAscending] = useState(false);
-  const [selected, setSelected] = useState<string[]>([]);
+  const [ascending, setAscending] = useChoice("ascending", false);
+  const [selected, setSelected] = useChoice("selected", []);
   const { now, remote, lazy, limited, loading } = useRanking(metric, scope);
   const snapshot = metric === "stars" || metric === "forks";
   const daily = metric === "views" || metric === "clones" ? traffic(rows, insights, generatedAt) : null;

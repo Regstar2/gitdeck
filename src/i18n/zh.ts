@@ -1,6 +1,16 @@
 import type { en } from "./en";
 
 export const zh: Partial<Record<keyof typeof en, string>> = {
+  "views.title": "已保存的视图",
+  "views.name": "名称",
+  "views.new": "另存为新视图",
+  "views.update": "更新",
+  "views.rename": "重命名",
+  "views.delete": "删除",
+  "views.changed": "未保存的更改",
+  "views.error": "无法读取或保存视图",
+  "views.missing": "不可用的筛选条件",
+  "views.reset": "重置筛选条件",
   "report.generated": "生成时间",
   "report.coverage": "缺少基线或观测数据会限制变化量的计算。覆盖范围以天计。",
   "report.select": "请选择仓库",
