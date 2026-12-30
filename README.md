@@ -4,9 +4,9 @@
 
 Локальная панель для работы с репозиториями, задачами и запросами на слияние в GitHub, GitLab и Forgejo.
 
+[![Release](https://img.shields.io/github/v/release/Regstar2/gitdeck?display_name=tag&sort=semver&style=for-the-badge&logo=github&label=release)](../../releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/Regstar2/gitdeck/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](../../actions/workflows/ci.yml)
 [![Platform](https://img.shields.io/badge/platform-Node.js%2024-0A7EA4?style=for-the-badge)](#требования)
-[![npm 11](https://img.shields.io/badge/npm-11-CB3837?style=for-the-badge&logo=npm&logoColor=white)](https://docs.npmjs.com/cli/v11/)
-[![GitHub CLI](https://img.shields.io/badge/GitHub-CLI-24292F?style=for-the-badge&logo=github&logoColor=white)](https://cli.github.com/)
 [![License](https://img.shields.io/github/license/Regstar2/gitdeck?style=for-the-badge&label=license)](LICENSE)
 
 **Русский** · [English](README_EN.md)
@@ -33,7 +33,13 @@
 
 ## Скриншоты
 
-![Демонстрация Gitdeck](public/demo.gif)
+Gitdeck 1.1.0 на демонстрационных данных.
+
+![Обзор репозиториев](docs/overview.png)
+
+![Задачи](docs/issues.png)
+
+![Доска по меткам](docs/board.png)
 
 ## Быстрый старт
 
@@ -111,6 +117,9 @@ Gitdeck хранит сводки и историю без шифрования 
 | `npm.cmd run build` | Собирает сервер и веб-интерфейс |
 
 ## Документация
+
+- [Установка из ZIP и обновление](docs/release-1.1.0.md)
+- [Подготовка релиза](docs/RELEASING.md)
 
 - [Запуск и проверка в Windows](WINDOWS.md)
 - [Настройка аккаунтов, Docker и аналитика](REFERENCE.md)

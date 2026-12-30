@@ -4,9 +4,9 @@
 
 A local dashboard for repositories, issues and pull requests across GitHub, GitLab and Forgejo.
 
+[![Release](https://img.shields.io/github/v/release/Regstar2/gitdeck?display_name=tag&sort=semver&style=for-the-badge&logo=github&label=release)](../../releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/Regstar2/gitdeck/ci.yml?branch=main&style=for-the-badge&logo=githubactions&logoColor=white&label=CI)](../../actions/workflows/ci.yml)
 [![Platform](https://img.shields.io/badge/platform-Node.js%2024-0A7EA4?style=for-the-badge)](#requirements)
-[![npm 11](https://img.shields.io/badge/npm-11-CB3837?style=for-the-badge&logo=npm&logoColor=white)](https://docs.npmjs.com/cli/v11/)
-[![GitHub CLI](https://img.shields.io/badge/GitHub-CLI-24292F?style=for-the-badge&logo=github&logoColor=white)](https://cli.github.com/)
 [![License](https://img.shields.io/github/license/Regstar2/gitdeck?style=for-the-badge&label=license)](LICENSE)
 
 [Русский](README.md) · **English**
@@ -33,7 +33,13 @@ This fork of [debba/gitdeck](https://github.com/debba/gitdeck) adds a Russian in
 
 ## Screenshots
 
-![Gitdeck demo](public/demo.gif)
+Gitdeck 1.1.0 with sample data.
+
+![Repository overview](docs/overview.png)
+
+![Issues](docs/issues.png)
+
+![Label board](docs/board.png)
 
 ## Quick start
 
@@ -111,6 +117,9 @@ After `npm.cmd ci`, run these commands from the project root.
 | `npm.cmd run build` | Build the server and web interface |
 
 ## Documentation
+
+- [ZIP installation and upgrade (Russian)](docs/release-1.1.0.md)
+- [Publishing a release](docs/RELEASING.md)
 
 - [Windows setup and verification](WINDOWS.md)
 - [Accounts, Docker and analytics](REFERENCE.md)

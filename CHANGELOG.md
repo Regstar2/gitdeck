@@ -1,3 +1,8 @@
+## [1.1.0](docs/release-1.1.0.md) (2026-12-30)
+
+- Regstar2 fork with Russian localization, repository overview, milestone calendar, label boards, historical reports and GitHub analytics.
+- Added a ZIP distribution and release workflow.
+
 ## [1.0.11](https://github.com/debba/gitdeck/compare/v1.0.10...v1.0.11) (2026-12-11)
 
 ### Features
