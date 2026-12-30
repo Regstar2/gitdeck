@@ -1,4 +1,6 @@
-import { sessionRevision, assertCurrent } from "./analyticsSession";
+import { observe } from "./agents";
+import { agentKey } from "../utils/agents";
+import { currentSession, sessionRevision, assertCurrent } from "./analyticsSession";
 import { series, type Activity, type Entry } from "../utils/activity";
 import { presetRange, rangeBounds } from "../utils/closedIssues";
 import { getActive } from "./accountStore";
@@ -50,6 +52,11 @@ export async function collect(repo: string, from: number, until: number, request
 const cache = new Map<string, { expires: number; data: Activity }>();
 
 export async function activity(ctx: RouteContext) {
+  const session = currentSession();
+  const mode = ctx.url.searchParams.get("mode");
+  if (mode === "scope" && session) return sendJson(ctx.res, 200, {
+    ok: true, key: agentKey(session.scope, session.account.id)
+  });
   const repo = requireRepo(ctx);
   if (!repo) return;
   const days = Number(ctx.url.searchParams.get("days"));
@@ -61,6 +68,12 @@ export async function activity(ctx: RouteContext) {
   const key = JSON.stringify([account.id, sessionRevision(), repo, range]);
   const hit = cache.get(key);
   const { from, until } = rangeBounds(range)!;
+  if (mode === "agents" && session) {
+    const data = await observe(repo, from, url => fetch(url, {
+      headers: { Authorization: "Bearer " + session.account.accessToken }, signal: AbortSignal.timeout(8000)
+    }));
+    return sendJson(ctx.res, 200, { ok: true, data, key: agentKey(session.scope, session.account.id) });
+  }
   const data = hit && hit.expires > Date.now() ? hit.data :
     await collect(repo, from, until, url => fetch(url, {
       headers: { Authorization: "Bearer " + account.accessToken }, signal: AbortSignal.timeout(15000)
