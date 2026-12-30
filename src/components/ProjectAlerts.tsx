@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../i18n/I18nProvider";
-import type { GhRepo } from "../types/github";
+import { changes, deliver, desktopKey, enable, inboxEvents, permission } from "../utils/desktop";
+import type { GhNotification, GhRepo } from "../types/github";
 import { checkProjects } from "../api/projectAlerts";
 import { alertKey, updateEntry, configure, empty, rules, type State } from "../utils/projectAlerts";
 
@@ -8,7 +9,7 @@ function toggle<T>(values: T[], value: T) {
   return values.includes(value) ? values.filter(v => v !== value) : [...values, value];
 }
 
-export function ProjectAlerts({ scope, repos }: { scope: string; repos: GhRepo[] }) {
+export function ProjectAlerts({ scope, repos, feed }: { scope: string; repos: GhRepo[]; feed?: GhNotification[] }) {
   const { t } = useI18n();
   const key = alertKey(scope);
   const names = repos.map(r => r.nameWithOwner);
@@ -27,6 +28,53 @@ export function ProjectAlerts({ scope, repos }: { scope: string; repos: GhRepo[]
   const controller = useRef<AbortController | null>(null);
   useEffect(() => () => controller.current?.abort(), []);
 
+  const desktop = desktopKey(scope);
+  const [status, setStatus] = useState(permission);
+  const [enabled, setEnabled] = useState(false);
+  const alive = useRef(false);
+  useEffect(() => {
+    alive.current = true;
+    function sync() {
+      setStatus(permission());
+      try { setEnabled(!!localStorage.getItem(desktop)); }
+      catch { setMessage(t("local.storage")); }
+    }
+    sync();
+    function storage(event: StorageEvent) {
+      sync();
+      if (event.key === key || event.key === null) {
+        try { setState(event.newValue ? configure(JSON.parse(event.newValue), {}) : empty()); }
+        catch { setState(empty()); }
+      }
+    }
+    window.addEventListener("storage", storage);
+    window.addEventListener("focus", sync);
+    return () => {
+      alive.current = false;
+      window.removeEventListener("storage", storage);
+      window.removeEventListener("focus", sync);
+    };
+  }, [desktop, key, t]);
+
+  async function toggleDesktop() {
+    try {
+      if (enabled) localStorage.removeItem(desktop);
+      else {
+        const result = await enable();
+        if (!alive.current) return;
+        setStatus(result);
+        if (result !== "granted") return;
+        localStorage.setItem(desktop, String(Date.now()));
+      }
+      setEnabled(!enabled);
+    } catch { setMessage(t("local.storage")); }
+  }
+
+  useEffect(() => {
+    if (!feed || !enabled) return;
+    void deliver(scope, inboxEvents(feed), repos.map(r => r.nameWithOwner), () => alive.current, t("tabs.inbox"));
+  }, [scope, feed, repos, enabled, t]);
+
   function save(next: State, status = "") {
     try {
       localStorage.setItem(key, JSON.stringify(next));
@@ -40,8 +88,12 @@ export function ProjectAlerts({ scope, repos }: { scope: string; repos: GhRepo[]
     setBusy(true);
     setMessage("");
     try {
+      const snapshot = localStorage.getItem(key);
       const result = await checkProjects(state, names, signal);
-      if (!signal.aborted) save(result.state, t(result.partial ? "local.partial" : "local.done"));
+      if (!signal.aborted && localStorage.getItem(key) === snapshot) {
+        save(result.state, t(result.partial ? "local.partial" : "local.done"));
+        void deliver(scope, changes(state, result.state), names, () => alive.current, t("tabs.inbox"));
+      }
     } catch { if (!signal.aborted) setMessage(t("local.partial")); }
     finally { if (!signal.aborted) setBusy(false); }
   }
@@ -52,6 +104,10 @@ export function ProjectAlerts({ scope, repos }: { scope: string; repos: GhRepo[]
   return <details className="card" style={{ padding: 12, marginBottom: 12 }}>
     <summary style={{ cursor: "pointer" }}>{t("local.title")} · {t("local.unread")} {entries.filter(e => !e.read).length}/{entries.length}</summary>
     <p>{t("local.help")}</p>
+    <label><input type="checkbox" checked={enabled}
+      disabled={!enabled && (status === "denied" || status === "unsupported")}
+      onChange={toggleDesktop} /> {t("desktop.title")}</label>
+    <p role="status">{t(`desktop.${status}`)} {t("desktop.help")}</p>
     <fieldset disabled={busy} style={{ border: 0, padding: 0 }}>
       <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
         {rules.map(rule => <label key={rule}><input type="checkbox" checked={state.enabled.includes(rule)}

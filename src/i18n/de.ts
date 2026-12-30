@@ -1,6 +1,12 @@
 import type { en } from "./en";
 
 export const de: Partial<Record<keyof typeof en, string>> = {
+  "desktop.title": "Browserbenachrichtigungen",
+  "desktop.help": "Erfordert Erlaubnis und offenen Posteingang im unterstützten Browser. Die Auswahl gilt für manuelle Prüfungen und ungelesene GitHub-Issues und PRs. Meldungen in der App bleiben verfügbar.",
+  "desktop.default": "Erlaubnis erforderlich.",
+  "desktop.granted": "Erlaubt.",
+  "desktop.denied": "Im Browser blockiert.",
+  "desktop.unsupported": "Nicht unterstützt.",
   "local.title": "Lokale Projektmeldungen",
   "local.unread": "Ungelesen",
   "local.read": "Gelesen",

@@ -1,6 +1,12 @@
 import type { en } from "./en";
 
 export const es: Partial<Record<keyof typeof en, string>> = {
+  "desktop.title": "Notificaciones del navegador",
+  "desktop.help": "Requiere permiso y bandeja abierta en un navegador compatible. La selección se aplica a revisiones manuales e incidencias y PR de GitHub sin leer. Los avisos internos siguen disponibles.",
+  "desktop.default": "Se necesita permiso.",
+  "desktop.granted": "Permitido.",
+  "desktop.denied": "Bloqueado.",
+  "desktop.unsupported": "No compatible.",
   "local.title": "Avisos locales",
   "local.unread": "Sin leer",
   "local.read": "Leído",

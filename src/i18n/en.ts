@@ -1,4 +1,10 @@
 export const en = {
+  "desktop.title": "Browser notifications",
+  "desktop.help": "Requires permission and an open Inbox in a supported browser. Selected projects and rules apply to manual checks and unread GitHub issues and pull requests. In-app alerts stay available.",
+  "desktop.default": "Permission required.",
+  "desktop.granted": "Allowed.",
+  "desktop.denied": "Blocked in browser settings.",
+  "desktop.unsupported": "Unsupported.",
   "local.title": "Local project alerts",
   "local.unread": "Unread",
   "local.read": "Read",
