@@ -1,4 +1,8 @@
 export const en = {
+  "report.generated": "Generated",
+  "report.coverage": "Missing baseline or incomplete observations can limit measured changes. Coverage in days.",
+  "report.select": "Select repositories",
+  "report.download": "Download started",
   "weekly.current": "Current week (incomplete)",
   "weekly.now": "Current state",
   "desktop.title": "Browser notifications",

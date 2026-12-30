@@ -1,6 +1,10 @@
 import type { en } from "./en";
 
 export const es: Partial<Record<keyof typeof en, string>> = {
+  "report.generated": "Generado",
+  "report.coverage": "La falta de datos iniciales o mediciones limita los cambios medidos. Cobertura en días.",
+  "report.select": "Selecciona repositorios",
+  "report.download": "Descarga iniciada",
   "weekly.current": "Semana actual (incompleta)",
   "weekly.now": "Estado actual",
   "desktop.title": "Notificaciones del navegador",

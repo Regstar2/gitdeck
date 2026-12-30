@@ -1,6 +1,10 @@
 import type { en } from "./en";
 
 export const zh: Partial<Record<keyof typeof en, string>> = {
+  "report.generated": "生成时间",
+  "report.coverage": "缺少基线或观测数据会限制变化量的计算。覆盖范围以天计。",
+  "report.select": "请选择仓库",
+  "report.download": "已开始下载",
   "weekly.current": "本周（未结束）",
   "weekly.now": "当前状态",
   "desktop.title": "浏览器通知",

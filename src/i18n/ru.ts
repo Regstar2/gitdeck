@@ -1,6 +1,10 @@
 import type { en } from "./en";
 
 export const ru: Record<keyof typeof en, string> = {
+  "report.generated": "Сформировано",
+  "report.coverage": "Без исходного замера или при пропусках изменение может быть недоступно. Покрытие в днях.",
+  "report.select": "Выберите репозитории",
+  "report.download": "Скачивание началось",
   "weekly.current": "Текущая неделя (неполная)",
   "weekly.now": "Сейчас",
   "desktop.title": "Уведомления браузера",

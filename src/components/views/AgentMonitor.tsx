@@ -1,3 +1,5 @@
+import { MarkdownActions } from "../MarkdownActions";
+import { plain, repoLink } from "../../utils/markdownReport";
 import { useEffect, useState } from "react";
 import { agentScope, fetchAgents } from "../../api/github";
 import { useI18n } from "../../i18n/I18nProvider";
@@ -111,6 +113,17 @@ function Report({ repos, days, scope, agents }: { repos: string[]; days: number;
       const groups = repos.map(repo => ({ repo, ...summarize(agent,data[repo]?.rows ?? [],from,until) }));
       return <section key={i}>
         <strong>{agent.name} · {t("agents.actions")} {groups.reduce((n,g) => n+g.actions.length,0)}</strong>
+        {done && groups.some(g => data[g.repo]) && <MarkdownActions build={timestamp => [
+          "## " + t("agents.title") + " · " + plain(agent.name),
+          "", range.start + " – " + range.end + " UTC · " + t("report.generated") + " " + timestamp,
+          "", t("agents.snapshot"), "",
+          ...groups.map(({repo,actions,tasks}) => {
+            const source = data[repo];
+            return "- " + repoLink(repo) + " · " + (!source ? t("common.unavailable") :
+              source.fetched + (source.partial || source.limited ? " · " + t("sync.partial") : "") +
+              " · " + t("agents.actions") + " " + actions.length + " · " + t("agents.tasks") + " " + tasks.length);
+          }).sort()
+        ].join("\n")} />}
         {groups.map(({repo,actions,tasks,latest}) => {
           const snapshot = data[repo];
           if (!snapshot) return <p key={repo}>{repo} · {t(done ? "sync.unknown" : "common.loading")}</p>;
