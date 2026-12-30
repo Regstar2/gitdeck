@@ -1,6 +1,10 @@
 import type { en } from "./en";
 
 export const it: Record<keyof typeof en, string> = {
+  "report.generated": "Generato",
+  "report.coverage": "Dati iniziali o misurazioni mancanti limitano le variazioni misurate. Copertura in giorni.",
+  "report.select": "Seleziona repository",
+  "report.download": "Download avviato",
   "weekly.current": "Settimana corrente (incompleta)",
   "weekly.now": "Stato attuale",
   "desktop.title": "Notifiche del browser",

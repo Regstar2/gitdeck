@@ -23,6 +23,10 @@ async function build(repo: string, id: string, now: number, current: boolean, ev
   const today = utc(now);
   const session = currentSession()!;
   const rows = (await loadSnapshots(today))["id:" + id] ?? [];
+  const coverage: Record<number, Pick<ReturnType<typeof report>["total"], "covered" | "days" | "start" | "end">> = {};
+  function record(index: number, { covered, days, start, end }: ReturnType<typeof report>["total"]) {
+    coverage[index] = { covered, days, start, end };
+  }
   function change(name: "stars" | "forks" | "watchers") {
     const samples: Series = new Map();
     for (const row of rows) {
@@ -31,12 +35,14 @@ async function build(repo: string, id: string, now: number, current: boolean, ev
         samples.set(row.date, { value: m.value, at: m.observedAt, partial: m.status !== "recorded" });
     }
     const r = report("stars", [samples], from, to, current ? null : prior);
+    record({ stars: 8, forks: 9, watchers: 10 }[name], r.total);
     return historyCell(r.total, r.previous ?? undefined, true);
   }
   async function metric(name: "views" | "clones" | "downloads" | "commits") {
     const get = async (a: string, b: string) =>
       (await readMetric(name, [id], events, a, b, null, today).catch(() => null))?.total;
     const value = await get(from, to);
+    if (value) record({ downloads: 11, views: 12, clones: 13, commits: 0 }[name], value);
     return value ? historyCell(value, current ? undefined : await get(prior, before), false) : cell(null);
   }
   const activity = await collect(repo, Date.parse(current ? from : prior), until, url =>
@@ -68,7 +74,7 @@ async function build(repo: string, id: string, now: number, current: boolean, ev
     await metric("downloads"), await metric("views"), await metric("clones"),
     cell(numbers.length ? numbers.reduce((a,b) => a+b, 0) : null, null, reactions.some(r => r.partial)),
     cell(milestones?.length ?? null, null, milestones?.length === 100), cell(alerts?.length ?? null)];
-  return { values, alerts, milestones: milestones?.map(m => ({ number: m.number, title: m.title,
+  return { observedAt: new Date(now).toISOString(), coverage, values, alerts, milestones: milestones?.map(m => ({ number: m.number, title: m.title,
     due: m.due_on, closed: m.closed_issues, total: m.open_issues + m.closed_issues,
     overdue: !!m.due_on && m.due_on.slice(0, 10) < today })) ?? [],
     failures: runs?.workflow_runs.filter(r => r.conclusion === "failure" && Date.parse(r.created_at) >= start &&
