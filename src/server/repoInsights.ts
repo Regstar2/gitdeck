@@ -1,3 +1,4 @@
+import { mapWithConcurrency } from "../utils/mapWithConcurrency";
 import { recordTraffic, readTrafficHistory } from "./trafficHistory";
 import { range } from "../utils/history";
 import { inventory } from "../utils/downloadHistory";
@@ -75,21 +76,6 @@ async function fetchInsightForRepo(repo: GhRepo, issues: GhIssue[], includeClone
     clonesCount: cloneData?.count ?? null, clonesUniques: cloneData?.uniques ?? null,
     clonesError: clones && !clones.ok ? clones.error : null,
   };
-}
-
-async function mapWithConcurrency<T, R>(items: T[], concurrency: number, worker: (item: T) => Promise<R>): Promise<R[]> {
-  const results: R[] = [];
-  let index = 0;
-
-  async function run() {
-    while (index < items.length) {
-      const currentIndex = index++;
-      results[currentIndex] = await worker(items[currentIndex]);
-    }
-  }
-
-  await Promise.all(Array.from({ length: Math.min(concurrency, items.length) }, () => run()));
-  return results;
 }
 
 const INSIGHTS_TTL_MS = 15 * 60 * 1000;

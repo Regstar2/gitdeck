@@ -1,3 +1,4 @@
+import { mapWithConcurrency } from "../utils/mapWithConcurrency";
 import { verifyPublication } from "./analyticsRoute";
 import { assertCurrent, historyPath, sessionState } from "./analyticsSession";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -35,16 +36,14 @@ async function saveDigests(): Promise<void> {
 export async function recordDailyDigest(repos: GhRepo[], issues: GhIssue[]): Promise<void> {
   const activeRepos = repos.filter((repo) => !repo.isArchived);
   const digests = await loadDigests();
-  const securityEntries = await Promise.all(
-    activeRepos.map(async (repo) => {
-      try {
-        const summary = await fetchRepoSecuritySummary(repo.nameWithOwner);
-        return [repo.nameWithOwner, summary] as const;
-      } catch {
-        return [repo.nameWithOwner, { dependabotOpen: 0, codeScanningOpen: 0, totalOpen: 0, latestUpdatedAt: null, unavailable: true }] as const;
-      }
-    }),
-  );
+  const securityEntries = await mapWithConcurrency(activeRepos, 4, async (repo) => {
+    try {
+      const summary = await fetchRepoSecuritySummary(repo.nameWithOwner);
+      return [repo.nameWithOwner, summary] as const;
+    } catch {
+      return [repo.nameWithOwner, { dependabotOpen: 0, codeScanningOpen: 0, totalOpen: 0, latestUpdatedAt: null, unavailable: true }] as const;
+    }
+  });
   await verifyPublication();
   assertCurrent();
   const today = buildDailyDigestRecord(activeRepos, issues, Date.now(), new Map(securityEntries.map(([repo, summary]) => [repo, {

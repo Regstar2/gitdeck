@@ -1,3 +1,7 @@
+## [1.1.1](docs/release-1.1.1.md) (2026-12-30)
+
+- Hide GitHub CLI consoles on Windows, share concurrent token reads and limit daily digest checks to four repositories at a time.
+
 ## [1.1.0](docs/release-1.1.0.md) (2026-12-30)
 
 - Regstar2 fork with Russian localization, repository overview, milestone calendar, label boards, historical reports and GitHub analytics.
