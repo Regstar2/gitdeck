@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import appLogo from "../assets/app-logo-mark.svg";
+import appLogo from "../assets/app-logo.png";
 import { useI18n } from "../i18n/I18nProvider";
 import type { Language } from "../utils/i18n";
 import { AccountSwitcher } from "./AccountSwitcher";
@@ -79,7 +79,7 @@ export function TopBar({
         {/* Wrapper for logo + org badges. Logo keeps its original overflow:hidden for border-radius. */}
         <div style={{ position: "relative", flexShrink: 0 }}>
           <div className="logo">
-            <img src={authLogin && githubAvatars ? `https://github.com/${authLogin}.png?size=80` : appLogo} onError={e => { if (e.currentTarget.getAttribute("src") !== appLogo) e.currentTarget.src = appLogo; }} alt="" referrerPolicy="no-referrer" />
+            <img src={appLogo} alt="" />
           </div>
           {/* Org badges: positioned relative to wrapper, outside logo's overflow:hidden */}
           {githubAvatars && orgs.length > 0 && orgs.slice(0, 3).map((org, i) => (

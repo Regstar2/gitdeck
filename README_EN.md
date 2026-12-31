@@ -1,5 +1,7 @@
 <div align="center">
 
+<img src="src/assets/app-logo.png" width="88" height="88" alt="" />
+
 # Gitdeck
 
 A local GitHub dashboard with support for GitLab and Forgejo. Track issues, pull requests and milestone deadlines across multiple repositories.
@@ -36,7 +38,7 @@ This fork of [debba/gitdeck](https://github.com/debba/gitdeck) adds a Russian in
 
 ## Screenshots
 
-Gitdeck 1.2.0 with sample data and the Russian interface. Select an image to open it at full size.
+Gitdeck 1.2.1 with sample data and the Russian interface. Select an image to open it at full size.
 
 [![Eight repositories in dark mode](docs/overview.png)](docs/overview.png)
 
@@ -48,7 +50,7 @@ Gitdeck 1.2.0 with sample data and the Russian interface. Select an image to ope
 
 ## Quick start
 
-To skip the build, download [gitdeck-1.2.0.zip](https://github.com/Regstar2/gitdeck/releases/download/v1.2.0/gitdeck-1.2.0.zip) and follow the [Windows instructions in Russian](docs/release-1.2.0.md). You need Node.js 24, npm 11 and GitHub CLI.
+To skip the build, download [gitdeck-1.2.1.zip](https://github.com/Regstar2/gitdeck/releases/download/v1.2.1/gitdeck-1.2.1.zip) and follow the [Windows instructions in Russian](docs/release-1.2.1.md). You need Node.js 24, npm 11 and GitHub CLI.
 
 ### Build from source
 
@@ -127,7 +129,7 @@ After `npm.cmd ci`, run these commands from the project root.
 
 ## Documentation
 
-- [ZIP installation and upgrade (Russian)](docs/release-1.2.0.md)
+- [ZIP installation and upgrade (Russian)](docs/release-1.2.1.md)
 - [Publishing a release](docs/RELEASING.md)
 
 - [Windows setup and verification](WINDOWS.md)

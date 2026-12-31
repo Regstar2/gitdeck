@@ -9,7 +9,7 @@ import {
   type DeviceFlowStart,
   type ProviderConfigSummary,
 } from "../api/github";
-import appLogo from "../assets/app-logo-mark.svg";
+import appLogo from "../assets/app-logo.png";
 import { useI18n } from "../i18n/I18nProvider";
 import { ProviderLogo } from "./common/ProviderLogo";
 import { ProjectLinks } from "./ProjectLinks";

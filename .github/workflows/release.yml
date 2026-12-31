@@ -28,7 +28,7 @@ jobs:
           mkdir out
           cp "docs/release-$version.md" out/notes.md
           echo "$version" > out/version
-          zip -qr "out/gitdeck-$version.zip" dist package.json package-lock.json LICENSE README.md README_EN.md WINDOWS.md CHANGELOG.md docs
+          zip -qr "out/gitdeck-$version.zip" dist package.json package-lock.json LICENSE README.md README_EN.md WINDOWS.md CHANGELOG.md docs src/assets/app-logo.png
           cd out
           sha256sum *.zip > SHA256SUMS
           unzip -q *.zip -d "$RUNNER_TEMP/check"

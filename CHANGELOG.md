@@ -1,3 +1,7 @@
+## 1.2.1 (2026-12-31)
+
+The new Gitdeck icon combines a Git branch with three stacked layers. It appears on the sign-in screen, in browser tabs and in the dashboard header even after signing in to GitHub.
+
 ## 1.2.0 (2026-12-31)
 
 Gitdeck now uses Regstar light and dark colors, locally bundled Inter fonts, flat dashboard panels and highlighted tabs. Keyboard focus, reduced motion and touch controls have been updated.
