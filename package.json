@@ -1,6 +1,6 @@
 {
   "name": "gitdeck",
-  "version": "1.1.1",
+  "version": "1.2.0",
   "private": true,
   "type": "module",
   "description": "Local multi-account dashboard for GitHub and Forgejo-compatible forges (Codeberg, self-hosted).",
@@ -16,6 +16,7 @@
     "version": "node scripts/sync-version.js && conventional-changelog -p angular -i CHANGELOG.md -s && git add CHANGELOG.md src/version.ts"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "^6.0.2",
     "find-my-way": "^9.9.0",
     "react": "^19.2.5",
     "react-dom": "^19.2.5",

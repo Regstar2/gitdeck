@@ -1,3 +1,7 @@
+## 1.2.0 (2026-12-31)
+
+Gitdeck now uses Regstar light and dark colors, locally bundled Inter fonts, flat dashboard panels and highlighted tabs. Keyboard focus, reduced motion and touch controls have been updated.
+
 ## [1.1.1](docs/release-1.1.1.md) (2026-12-30)
 
 - Hide GitHub CLI consoles on Windows, share concurrent token reads and limit daily digest checks to four repositories at a time.

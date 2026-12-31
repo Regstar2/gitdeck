@@ -29,49 +29,46 @@
   --color-red-500: #ef4444;
   --color-yellow-500: #eab308;
 
-  --bg: #0f141d;
-  --bg-grad: linear-gradient(180deg, rgba(46, 230, 195, 0.055), transparent 260px),
-              radial-gradient(980px 520px at 78% -18%, rgba(98, 109, 246, 0.14), transparent 58%),
-              #0f141d;
-  --panel: #171e2a;
-  --panel-2: #202938;
-  --panel-3: #2a3547;
-  --border: #364257;
-  --border-soft: #283244;
-  --text: #f5f7fb;
-  --muted: #b5bfd0;
-  --muted-2: #8793a8;
-  --accent: var(--color-teal-500);
-  --accent-2: var(--color-indigo-500);
-  --success: var(--color-green-500);
-  --warn: var(--color-amber-500);
-  --danger: var(--color-red-500);
-  --star: var(--color-yellow-500);
-  --ring: 0 0 0 3px rgba(46, 230, 195, 0.22);
-  --shadow: 0 1px 2px rgba(0,0,0,0.28), 0 18px 42px rgba(0,0,0,0.3);
-  --scroll-thumb: #3c4960;
-  --scroll-thumb-hover: #536078;
-  --hover-surface: rgba(255,255,255,0.06);
-  --hover-surface-strong: rgba(255,255,255,0.1);
-  --topbar-bg: rgba(13,19,32,0.88);
-  --button-hover-border: #536078;
-  --active-start: #465166;
-  --active-end: #30384a;
-  --active-text: #f5f7fb;
-  --accent-faint: rgba(46, 230, 195, 0.07);
-  --accent-soft: rgba(46, 230, 195, 0.16);
-  --accent-border: rgba(46, 230, 195, 0.32);
-  --accent-shadow: rgba(0, 0, 0, 0.22);
-  --selection-bg: rgba(46, 230, 195, 0.28);
-
-  /* Text colors for tinted badges and status text; light themes override them. */
-  --accent-text: var(--color-teal-400);
-  --accent-2-text: var(--color-indigo-400);
-  --on-accent: #06120f;
-  --tone-green: #86efac;
-  --tone-amber: #fde68a;
+  --bg: #0D0D0D;
+  --bg-grad: var(--bg);
+  --panel: #191919;
+  --panel-2: #242424;
+  --panel-3: #303030;
+  --border: #303030;
+  --border-soft: #303030;
+  --text: #F5F5F5;
+  --muted: #AAAAAA;
+  --muted-2: var(--muted);
+  --accent: #45BDB5;
+  --accent-2: var(--accent);
+  --success: #6BBF80;
+  --warn: #DDB65C;
+  --danger: #EF6464;
+  --star: #DDB65C;
+  --ring: 0 0 0 2px var(--accent);
+  --shadow: none;
+  --scroll-thumb: var(--border);
+  --scroll-thumb-hover: var(--muted);
+  --hover-surface: color-mix(in srgb, var(--text) 6%, transparent);
+  --hover-surface-strong: color-mix(in srgb, var(--text) 10%, transparent);
+  --topbar-bg: var(--panel);
+  --button-hover-border: var(--muted);
+  --active-start: var(--accent-soft);
+  --active-end: var(--accent-soft);
+  --active-text: var(--text);
+  --accent-shadow: transparent;
+  --accent-text: var(--accent);
+  --accent-2-text: var(--accent);
+  --on-accent: #0D0D0D;
+  --tone-green: var(--success);
+  --tone-red: var(--danger);
+  --tone-amber: var(--warn);
+  --overlay: #242424;
+  --accent-faint: color-mix(in srgb, var(--accent) 7%, transparent);
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+  --accent-border: color-mix(in srgb, var(--accent) 40%, transparent);
+  --selection-bg: color-mix(in srgb, var(--accent) 28%, transparent);
   --tone-orange: #fdba74;
-  --tone-red: #fca5a5;
   --tone-blue: #93c5fd;
   --tone-indigo: #c7d2fe;
   --tone-cyan: #67e8f9;
@@ -80,50 +77,50 @@
   --tone-gray: #b6bcc6;
 }
 
-:root[data-theme="light"],
-:root[data-theme="auto"] {
-  color-scheme: light dark;
-}
 
+:root[data-theme="light"], :root[data-theme="auto"] { color-scheme: light dark; }
 :root[data-theme="light"] {
   color-scheme: light;
-
-  --bg: #f7f9fc;
-  --bg-grad: linear-gradient(180deg, rgba(24, 185, 159, 0.06), transparent 260px),
-              radial-gradient(900px 520px at 94% -16%, rgba(98, 109, 246, 0.09), transparent 58%),
-              #f7f9fc;
-  --panel: #ffffff;
-  --panel-2: #f0f4f9;
-  --panel-3: #e5ebf4;
-  --border: #cbd5e1;
-  --border-soft: #e2e8f0;
-  --text: #172033;
-  --muted: #59667a;
-  --muted-2: #5b677b;
-  --accent: var(--color-teal-600);
-  --accent-2: var(--color-indigo-600);
-  --ring: 0 0 0 3px rgba(24, 185, 159, 0.18);
-  --shadow: 0 1px 2px rgba(17,24,39,0.07), 0 12px 28px rgba(17,24,39,0.1);
-  --scroll-thumb: #c2ccda;
-  --scroll-thumb-hover: #9aa7ba;
-  --hover-surface: rgba(23,32,51,0.045);
-  --hover-surface-strong: rgba(23,32,51,0.08);
-  --topbar-bg: rgba(246,248,252,0.88);
-  --button-hover-border: #aeb9ca;
-  --active-start: #ffffff;
-  --active-end: #e5ebf4;
-  --active-text: #172033;
-  --accent-faint: rgba(24, 185, 159, 0.06);
-  --accent-soft: rgba(24, 185, 159, 0.12);
-  --accent-border: rgba(24, 185, 159, 0.24);
-  --accent-shadow: rgba(17, 24, 39, 0.12);
-  --selection-bg: rgba(24, 185, 159, 0.22);
-  --accent-text: #115e59;
-  --accent-2-text: var(--color-indigo-600);
-  --tone-green: #166534;
-  --tone-amber: #854d0e;
-  --tone-orange: #9a3412;
-  --tone-red: #991b1b;
+  --bg: #F5F7F7;
+  --bg-grad: var(--bg);
+  --panel: #FFFFFF;
+  --panel-2: #F5F7F7;
+  --panel-3: #DCE3E2;
+  --border: #DCE3E2;
+  --border-soft: #DCE3E2;
+  --text: #172322;
+  --muted: #526361;
+  --muted-2: var(--muted);
+  --accent: #247E78;
+  --accent-2: var(--accent);
+  --success: #287A43;
+  --warn: #8A6418;
+  --danger: #B83232;
+  --star: #8A6418;
+  --ring: 0 0 0 2px var(--accent);
+  --shadow: none;
+  --scroll-thumb: var(--border);
+  --scroll-thumb-hover: var(--muted);
+  --hover-surface: color-mix(in srgb, var(--text) 6%, transparent);
+  --hover-surface-strong: color-mix(in srgb, var(--text) 10%, transparent);
+  --topbar-bg: var(--panel);
+  --button-hover-border: var(--muted);
+  --active-start: var(--accent-soft);
+  --active-end: var(--accent-soft);
+  --active-text: var(--text);
+  --accent-shadow: transparent;
+  --accent-text: var(--accent);
+  --accent-2-text: var(--accent);
+  --on-accent: #FFFFFF;
+  --tone-green: var(--success);
+  --tone-red: var(--danger);
+  --tone-amber: var(--warn);
+  --overlay: #FFFFFF;
+  --accent-faint: color-mix(in srgb, var(--accent) 7%, transparent);
+  --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+  --accent-border: color-mix(in srgb, var(--accent) 40%, transparent);
+  --selection-bg: color-mix(in srgb, var(--accent) 28%, transparent);
+  --tone-orange: #984808;
   --tone-blue: #1d4ed8;
   --tone-indigo: #4338ca;
   --tone-cyan: #155e75;
@@ -131,47 +128,49 @@
   --tone-slate: #475569;
   --tone-gray: #4b5563;
 }
-
 @media (prefers-color-scheme: light) {
   :root[data-theme="auto"] {
     color-scheme: light;
-
-    --bg: #f7f9fc;
-    --bg-grad: linear-gradient(180deg, rgba(24, 185, 159, 0.06), transparent 260px),
-                radial-gradient(900px 520px at 94% -16%, rgba(98, 109, 246, 0.09), transparent 58%),
-                #f7f9fc;
-    --panel: #ffffff;
-    --panel-2: #f0f4f9;
-    --panel-3: #e5ebf4;
-    --border: #cbd5e1;
-    --border-soft: #e2e8f0;
-    --text: #172033;
-    --muted: #59667a;
-    --muted-2: #5b677b;
-    --accent: var(--color-teal-600);
-    --accent-2: var(--color-indigo-600);
-    --ring: 0 0 0 3px rgba(24, 185, 159, 0.18);
-    --shadow: 0 1px 2px rgba(17,24,39,0.07), 0 12px 28px rgba(17,24,39,0.1);
-    --scroll-thumb: #c2ccda;
-    --scroll-thumb-hover: #9aa7ba;
-    --hover-surface: rgba(23,32,51,0.045);
-    --hover-surface-strong: rgba(23,32,51,0.08);
-    --topbar-bg: rgba(246,248,252,0.88);
-    --button-hover-border: #aeb9ca;
-    --active-start: #ffffff;
-    --active-end: #e5ebf4;
-    --active-text: #172033;
-    --accent-faint: rgba(24, 185, 159, 0.06);
-    --accent-soft: rgba(24, 185, 159, 0.12);
-    --accent-border: rgba(24, 185, 159, 0.24);
-    --accent-shadow: rgba(17, 24, 39, 0.12);
-    --selection-bg: rgba(24, 185, 159, 0.22);
-    --accent-text: #115e59;
-    --accent-2-text: var(--color-indigo-600);
-    --tone-green: #166534;
-    --tone-amber: #854d0e;
-    --tone-orange: #9a3412;
-    --tone-red: #991b1b;
+    --bg: #F5F7F7;
+    --bg-grad: var(--bg);
+    --panel: #FFFFFF;
+    --panel-2: #F5F7F7;
+    --panel-3: #DCE3E2;
+    --border: #DCE3E2;
+    --border-soft: #DCE3E2;
+    --text: #172322;
+    --muted: #526361;
+    --muted-2: var(--muted);
+    --accent: #247E78;
+    --accent-2: var(--accent);
+    --success: #287A43;
+    --warn: #8A6418;
+    --danger: #B83232;
+    --star: #8A6418;
+    --ring: 0 0 0 2px var(--accent);
+    --shadow: none;
+    --scroll-thumb: var(--border);
+    --scroll-thumb-hover: var(--muted);
+    --hover-surface: color-mix(in srgb, var(--text) 6%, transparent);
+    --hover-surface-strong: color-mix(in srgb, var(--text) 10%, transparent);
+    --topbar-bg: var(--panel);
+    --button-hover-border: var(--muted);
+    --active-start: var(--accent-soft);
+    --active-end: var(--accent-soft);
+    --active-text: var(--text);
+    --accent-shadow: transparent;
+    --accent-text: var(--accent);
+    --accent-2-text: var(--accent);
+    --on-accent: #FFFFFF;
+    --tone-green: var(--success);
+    --tone-red: var(--danger);
+    --tone-amber: var(--warn);
+    --overlay: #FFFFFF;
+    --accent-faint: color-mix(in srgb, var(--accent) 7%, transparent);
+    --accent-soft: color-mix(in srgb, var(--accent) 12%, transparent);
+    --accent-border: color-mix(in srgb, var(--accent) 40%, transparent);
+    --selection-bg: color-mix(in srgb, var(--accent) 28%, transparent);
+    --tone-orange: #984808;
     --tone-blue: #1d4ed8;
     --tone-indigo: #4338ca;
     --tone-cyan: #155e75;

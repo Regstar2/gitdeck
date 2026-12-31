@@ -1,3 +1,4 @@
+@import "@fontsource-variable/inter/index.css";
 @import "./styles/tokens.css";
 @import "./styles/base.css";
 @import "./styles/navigation.css";
@@ -11,3 +12,5 @@
 @import "./styles/stars.css";
 @import "./styles/preferences.css";
 @import "./styles/scoring.css";
+
+@import "./styles/regstar.css";
