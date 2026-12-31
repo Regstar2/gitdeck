@@ -11,7 +11,7 @@ A local GitHub dashboard with support for GitLab and Forgejo. Track issues, pull
 
 [Русский](README.md) · **English**
 
-[Quick start](#quick-start) · [Usage](#usage) · [Documentation](#documentation) · [Feedback](../../issues)
+[Screenshots](#screenshots) · [Quick start](#quick-start) · [Usage](#usage) · [Documentation](#documentation) · [Feedback](../../issues)
 
 </div>
 
@@ -25,6 +25,9 @@ This fork of [debba/gitdeck](https://github.com/debba/gitdeck) adds a Russian in
 
 ## Features
 
+- Choose a light, dark or system theme and adjust the text size.
+- Open score settings in Repositories to change the weight of each metric.
+
 - Pin repositories and group them by GitHub topic.
 - Track issues and pull requests across accounts.
 - Build a Kanban board from labels and check milestone deadlines on the calendar.
@@ -33,13 +36,15 @@ This fork of [debba/gitdeck](https://github.com/debba/gitdeck) adds a Russian in
 
 ## Screenshots
 
-Gitdeck 1.1.0 with sample data.
+Gitdeck 1.2.0 with sample data and the Russian interface. Select an image to open it at full size.
 
-![Repository overview](docs/overview.png)
+[![Eight repositories in dark mode](docs/overview.png)](docs/overview.png)
 
-![Issues](docs/issues.png)
-
-![Label board](docs/board.png)
+| Open issues with labels and milestones | Issue board grouped by label |
+| --- | --- |
+| [![Open issues with labels and milestones](docs/issues.png)](docs/issues.png) | [![Issue board grouped by label](docs/board.png)](docs/board.png) |
+| **Repository score settings** | **Repository overview in light mode** |
+| [![Repository score settings](docs/scoring.png)](docs/scoring.png) | [![Repository overview in light mode](docs/overview-light.png)](docs/overview-light.png) |
 
 ## Quick start
 
