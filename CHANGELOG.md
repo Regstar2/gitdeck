@@ -1,3 +1,7 @@
+## 1.2.2 (2027-01-01)
+
+The footer now credits Regstar as the fork author and links to the fork, the original project and Boosty. The sign-in screen shares these links. Removed the iOS, Discord, contributors and changelog shortcuts from the footer.
+
 ## 1.2.1 (2026-12-31)
 
 The new Gitdeck icon combines a Git branch with three stacked layers. It appears on the sign-in screen, in browser tabs and in the dashboard header even after signing in to GitHub.

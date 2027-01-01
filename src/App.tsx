@@ -27,7 +27,6 @@ import { invalidate as invalidateCache, peek, swr } from "./api/cache";
 import { AuthGate } from "./components/AuthGate";
 import { RepositoryDetailsModal, type DetailTab } from "./components/modals/RepositoryDetailsModal";
 import { RepositoryMetricModal, type MetricKind } from "./components/modals/RepositoryMetricModal";
-import { ContributorsModal } from "./components/modals/ContributorsModal";
 import { ChangelogModal } from "./components/modals/ChangelogModal";
 import { WelcomeModal } from "./components/modals/WelcomeModal";
 import { CommandPalette } from "./components/modals/CommandPalette";
@@ -234,7 +233,6 @@ function AccountApp() {
   const [boardLoaded, setBoardLoaded] = useState(false);
   const [boardCount, setBoardCount] = useState(0);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [contributorsOpen, setContributorsOpen] = useState(false);
   const [changelogOpen, setChangelogOpen] = useState(false);
   const [welcomeOpen, setWelcomeOpen] = useState(() => !localStorage.getItem("gitdeck.welcomeSeen"));
   const [paletteOpen, setPaletteOpen] = useState(false);
@@ -1316,10 +1314,7 @@ function AccountApp() {
           </ViewContext.Provider>}
         </main>
       </div>
-      <Footer
-        onContributorsClick={() => setContributorsOpen(true)}
-        onChangelogClick={() => setChangelogOpen(true)}
-      />
+      <Footer />
       {paletteOpen ? (
         <CommandPalette
           repos={repos}
@@ -1345,7 +1340,6 @@ function AccountApp() {
           }}
         />
       ) : null}
-      {contributorsOpen ? <ContributorsModal onClose={() => setContributorsOpen(false)} /> : null}
       {changelogOpen ? <ChangelogModal onClose={() => setChangelogOpen(false)} /> : null}
       {repoModal ? (
         <RepositoryDetailsModal

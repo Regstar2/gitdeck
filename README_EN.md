@@ -50,7 +50,7 @@ Gitdeck 1.2.1 with sample data and the Russian interface. Select an image to ope
 
 ## Quick start
 
-To skip the build, download [gitdeck-1.2.1.zip](https://github.com/Regstar2/gitdeck/releases/download/v1.2.1/gitdeck-1.2.1.zip) and follow the [Windows instructions in Russian](docs/release-1.2.1.md). You need Node.js 24, npm 11 and GitHub CLI.
+To skip the build, download [gitdeck-1.2.2.zip](https://github.com/Regstar2/gitdeck/releases/download/v1.2.2/gitdeck-1.2.2.zip) and follow the [Windows instructions in Russian](docs/release-1.2.2.md). You need Node.js 24, npm 11 and GitHub CLI.
 
 ### Build from source
 
@@ -129,7 +129,7 @@ After `npm.cmd ci`, run these commands from the project root.
 
 ## Documentation
 
-- [ZIP installation and upgrade (Russian)](docs/release-1.2.1.md)
+- [ZIP installation and upgrade (Russian)](docs/release-1.2.2.md)
 - [Publishing a release](docs/RELEASING.md)
 
 - [Windows setup and verification](WINDOWS.md)

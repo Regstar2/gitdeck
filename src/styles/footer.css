@@ -57,6 +57,14 @@
     background: var(--panel-3);
     text-decoration: none;
   }
+  .app-footer-link.app-footer-support {
+    background: var(--accent);
+    color: var(--on-accent);
+    border-color: transparent;
+    font-weight: 600;
+  }
+  .app-footer-support:hover { filter: brightness(1.06); }
+  .app-footer-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
   @media (max-width: 720px) {
     .app-footer-inner { justify-content: center; text-align: center; }
     .app-footer-links { justify-content: center; }
